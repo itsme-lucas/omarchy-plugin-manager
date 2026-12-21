@@ -7,6 +7,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 #include <QSet>
 
 #include <algorithm>
@@ -519,7 +520,8 @@ ActionResult Engine::setOrigin(const QString &pluginId, const QString &originIn,
         QString lockError, lockCode;
         if (!lock.acquire(&lockError, &lockCode))
             return ActionResult::failure(lockCode.isEmpty() ? QStringLiteral("lock_busy") : lockCode,
-                                         lockError, ExitExternal);
+                                         lockError, ExitExternal,
+                                         {{"lockPath", m_config.lockPath()}});
     }
 
     OriginStore store(m_config);
@@ -652,7 +654,8 @@ ActionResult Engine::clearOrigin(const QString &pluginId, bool dryRun) const
         QString lockError, lockCode;
         if (!lock.acquire(&lockError, &lockCode))
             return ActionResult::failure(lockCode.isEmpty() ? QStringLiteral("lock_busy") : lockCode,
-                                         lockError, ExitExternal);
+                                         lockError, ExitExternal,
+                                         {{"lockPath", m_config.lockPath()}});
     }
 
     OriginStore store(m_config);
@@ -782,7 +785,34 @@ ActionResult Engine::planReenable(const QString &pluginId) const
             if (BackupManager::derivePluginId(name) == pluginId)
                 candidates << fi.absoluteFilePath();
         }
-        std::sort(candidates.begin(), candidates.end(), std::greater<QString>());
+        // Newest first. File names within the same second get a "-2", "-3"
+        // collision suffix: the larger suffix is newer, while a plain name is
+        // older than any suffixed one. Compare parsed timestamps+suffixes when
+        // possible, falling back to the file name.
+        struct ArchiveKey {
+            QString timestamp;
+            int sequence = 1;
+        };
+        auto keyFor = [](const QString &path) {
+            ArchiveKey k;
+            static const QRegularExpression re(QStringLiteral("-(\\d{8}T\\d{6}Z)(?:-(\\d+))?\\.(?:tar\\.xz|7z)$"));
+            const QRegularExpressionMatch m = re.match(QFileInfo(path).fileName());
+            if (m.hasMatch()) {
+                k.timestamp = m.captured(1);
+                if (!m.captured(2).isEmpty())
+                    k.sequence = m.captured(2).toInt();
+            }
+            return k;
+        };
+        std::sort(candidates.begin(), candidates.end(), [&](const QString &a, const QString &b) {
+            const ArchiveKey ka = keyFor(a);
+            const ArchiveKey kb = keyFor(b);
+            if (ka.timestamp != kb.timestamp)
+                return ka.timestamp > kb.timestamp;
+            if (ka.sequence != kb.sequence)
+                return ka.sequence > kb.sequence;
+            return a > b;
+        });
     }
     if (candidates.isEmpty()) {
         if (triedEnable)

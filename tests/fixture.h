@@ -127,183 +127,183 @@ inline bool writeInitialState(const QString &stateFile)
 
 inline QString fakeOmarchyScript()
 {
-    return QStringLiteral(R"PY(#!/usr/bin/python3
-import json
-import os
-import pathlib
-import shutil
-import sys
-
-state_path = pathlib.Path(os.environ["FAKE_OMARCHY_STATE"])
-plugins_dir = pathlib.Path(os.environ["OMARCHY_PM_PLUGINS_DIR"])
-args = sys.argv[1:]
-
-
-def load():
-    if state_path.exists():
-        try:
-            data = json.loads(state_path.read_text())
-        except Exception:
-            data = {}
-    else:
-        data = {}
-    data.setdefault("plugins", {})
-    data.setdefault("calls", [])
-    return data
-
-
-def save(state):
-    state_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = state_path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(state))
-    os.replace(tmp, state_path)
-
-
-def fail(message, code=1):
-    print("fake-omarchy: " + message, file=sys.stderr)
-    sys.exit(code)
-
-
-state = load()
-state["calls"].append(args)
-save(state)
-
-if not args or args[0] != "plugin":
-    fail("unsupported command: " + " ".join(args))
-
-cmd = args[1] if len(args) > 1 else ""
-rest = args[2:]
-fail_cmd = os.environ.get("FAKE_OMARCHY_FAIL", "").strip()
-if fail_cmd and (fail_cmd == cmd or fail_cmd == "plugin " + cmd):
-    fail("simulated %s failure" % cmd)
-
-if cmd == "list":
-    out = []
-    for pid, info in sorted(state.get("plugins", {}).items()):
-        out.append({
-            "id": pid,
-            "name": info.get("name", pid),
-            "kinds": info.get("kinds", []),
-            "enabled": bool(info.get("enabled", False)),
-            "active": bool(info.get("active", False)),
-            "canDisable": bool(info.get("canDisable", True)),
-            "firstParty": bool(info.get("firstParty", False)),
-            "clonedFrom": info.get("clonedFrom", ""),
-        })
-    print(json.dumps(out))
-    sys.exit(0)
-
-if cmd == "catalog":
-    out = []
-    if plugins_dir.is_dir():
-        for entry in sorted(plugins_dir.iterdir()):
-            manifest = entry / "manifest.json"
-            if not manifest.is_file():
-                continue
-            try:
-                data = json.loads(manifest.read_text())
-            except Exception:
-                continue
-            pid = data.get("id", entry.name)
-            out.append({
-                "id": pid,
-                "name": data.get("name", pid),
-                "description": data.get("description", ""),
-                "kinds": data.get("kinds", []),
-                "firstParty": pid.startswith("omarchy."),
-                "manifestPath": str(manifest),
-                "sourceDir": str(entry),
-                "entryPoints": data.get("entryPoints", {}),
-            })
-    print(json.dumps(out))
-    sys.exit(0)
-
-if cmd == "enable":
-    if not rest:
-        fail("plugin id is required")
-    pid = rest[0]
-    info = state.setdefault("plugins", {}).get(pid)
-    if info is None:
-        if not (plugins_dir / pid).exists():
-            fail("plugin '%s' is not known" % pid)
-        info = {"name": pid, "kinds": [], "enabled": False, "active": False,
-                "canDisable": True, "firstParty": False, "clonedFrom": ""}
-        state["plugins"][pid] = info
-    info["enabled"] = True
-    save(state)
-    print("Enabled " + pid)
-    sys.exit(0)
-
-if cmd == "disable":
-    if not rest:
-        fail("plugin id is required")
-    pid = rest[0]
-    info = state.setdefault("plugins", {}).get(pid)
-    if info is None:
-        fail("plugin '%s' is not known" % pid)
-    info["enabled"] = False
-    save(state)
-    print("Disabled " + pid)
-    sys.exit(0)
-
-if cmd == "add":
-    url = next((a for a in rest if not a.startswith("--")), "")
-    if not url.startswith(("https://", "http://", "ssh://", "git@")):
-        fail("refusing unsafe url")
-    tail = url.rstrip("/").split("/")[-1]
-    if ":" in tail:
-        tail = tail.split(":")[-1]
-    pid = tail[:-4] if tail.endswith(".git") else tail
-    target = plugins_dir / pid
-    if target.exists() or target.is_symlink():
-        fail("plugin '%s' is already installed" % pid)
-    target.mkdir(parents=True)
-    manifest = {
-        "schemaVersion": 1,
-        "id": pid,
-        "name": pid,
-        "version": "1.2.3",
-        "author": "Acme",
-        "description": "Installed from the fixture catalog",
-        "license": "MIT",
-        "kinds": ["bar-widget"],
-        "entryPoints": {"barWidget": "BarWidget.qml"},
-    }
-    (target / "manifest.json").write_text(json.dumps(manifest))
-    (target / "BarWidget.qml").write_text("// installed fixture\n")
-    (target / ".git").mkdir()
-    (target / ".git" / "config").write_text("[remote \"origin\"]\n\turl = %s\n" % url)
-    state.setdefault("plugins", {})[pid] = {
-        "name": pid,
-        "kinds": ["bar-widget"],
-        "enabled": "--enable" in rest,
-        "active": False,
-        "canDisable": True,
-        "firstParty": False,
-        "clonedFrom": "",
-    }
-    save(state)
-    print("Added %s into %s" % (pid, target))
-    sys.exit(0)
-
-if cmd == "remove":
-    pid = next((a for a in rest if not a.startswith("--")), "")
-    if not pid:
-        fail("plugin id is required")
-    target = plugins_dir / pid
-    if target.is_symlink() or target.is_file():
-        target.unlink()
-    elif target.is_dir():
-        shutil.rmtree(target)
-    else:
-        fail("plugin '%s' is not installed" % pid)
-    state.setdefault("plugins", {}).pop(pid, None)
-    save(state)
-    print("Removed " + pid)
-    sys.exit(0)
-
-fail("unsupported plugin command: " + cmd)
-)PY");
+    return QStringLiteral(
+            "#!/usr/bin/python3\n"
+            "import json\n"
+            "import os\n"
+            "import pathlib\n"
+            "import shutil\n"
+            "import sys\n"
+            "\n"
+            "state_path = pathlib.Path(os.environ[\"FAKE_OMARCHY_STATE\"])\n"
+            "plugins_dir = pathlib.Path(os.environ[\"OMARCHY_PM_PLUGINS_DIR\"])\n"
+            "args = sys.argv[1:]\n"
+            "\n"
+            "\n"
+            "def load():\n"
+            "    if state_path.exists():\n"
+            "        try:\n"
+            "            data = json.loads(state_path.read_text())\n"
+            "        except Exception:\n"
+            "            data = {}\n"
+            "    else:\n"
+            "        data = {}\n"
+            "    data.setdefault(\"plugins\", {})\n"
+            "    data.setdefault(\"calls\", [])\n"
+            "    return data\n"
+            "\n"
+            "\n"
+            "def save(state):\n"
+            "    state_path.parent.mkdir(parents=True, exist_ok=True)\n"
+            "    tmp = state_path.with_suffix(\".tmp\")\n"
+            "    tmp.write_text(json.dumps(state))\n"
+            "    os.replace(tmp, state_path)\n"
+            "\n"
+            "\n"
+            "def fail(message, code=1):\n"
+            "    print(\"fake-omarchy: \" + message, file=sys.stderr)\n"
+            "    sys.exit(code)\n"
+            "\n"
+            "\n"
+            "state = load()\n"
+            "state[\"calls\"].append(args)\n"
+            "save(state)\n"
+            "\n"
+            "if not args or args[0] != \"plugin\":\n"
+            "    fail(\"unsupported command: \" + \" \".join(args))\n"
+            "\n"
+            "cmd = args[1] if len(args) > 1 else \"\"\n"
+            "rest = args[2:]\n"
+            "fail_cmd = os.environ.get(\"FAKE_OMARCHY_FAIL\", \"\").strip()\n"
+            "if fail_cmd and (fail_cmd == cmd or fail_cmd == \"plugin \" + cmd):\n"
+            "    fail(\"simulated %s failure\" % cmd)\n"
+            "\n"
+            "if cmd == \"list\":\n"
+            "    out = []\n"
+            "    for pid, info in sorted(state.get(\"plugins\", {}).items()):\n"
+            "        out.append({\n"
+            "            \"id\": pid,\n"
+            "            \"name\": info.get(\"name\", pid),\n"
+            "            \"kinds\": info.get(\"kinds\", []),\n"
+            "            \"enabled\": bool(info.get(\"enabled\", False)),\n"
+            "            \"active\": bool(info.get(\"active\", False)),\n"
+            "            \"canDisable\": bool(info.get(\"canDisable\", True)),\n"
+            "            \"firstParty\": bool(info.get(\"firstParty\", False)),\n"
+            "            \"clonedFrom\": info.get(\"clonedFrom\", \"\"),\n"
+            "        })\n"
+            "    print(json.dumps(out))\n"
+            "    sys.exit(0)\n"
+            "\n"
+            "if cmd == \"catalog\":\n"
+            "    out = []\n"
+            "    if plugins_dir.is_dir():\n"
+            "        for entry in sorted(plugins_dir.iterdir()):\n"
+            "            manifest = entry / \"manifest.json\"\n"
+            "            if not manifest.is_file():\n"
+            "                continue\n"
+            "            try:\n"
+            "                data = json.loads(manifest.read_text())\n"
+            "            except Exception:\n"
+            "                continue\n"
+            "            pid = data.get(\"id\", entry.name)\n"
+            "            out.append({\n"
+            "                \"id\": pid,\n"
+            "                \"name\": data.get(\"name\", pid),\n"
+            "                \"description\": data.get(\"description\", \"\"),\n"
+            "                \"kinds\": data.get(\"kinds\", []),\n"
+            "                \"firstParty\": pid.startswith(\"omarchy.\"),\n"
+            "                \"manifestPath\": str(manifest),\n"
+            "                \"sourceDir\": str(entry),\n"
+            "                \"entryPoints\": data.get(\"entryPoints\", {}),\n"
+            "            })\n"
+            "    print(json.dumps(out))\n"
+            "    sys.exit(0)\n"
+            "\n"
+            "if cmd == \"enable\":\n"
+            "    if not rest:\n"
+            "        fail(\"plugin id is required\")\n"
+            "    pid = rest[0]\n"
+            "    info = state.setdefault(\"plugins\", {}).get(pid)\n"
+            "    if info is None:\n"
+            "        if not (plugins_dir / pid).exists():\n"
+            "            fail(\"plugin '%s' is not known\" % pid)\n"
+            "        info = {\"name\": pid, \"kinds\": [], \"enabled\": False, \"active\": False,\n"
+            "                \"canDisable\": True, \"firstParty\": False, \"clonedFrom\": \"\"}\n"
+            "        state[\"plugins\"][pid] = info\n"
+            "    info[\"enabled\"] = True\n"
+            "    save(state)\n"
+            "    print(\"Enabled \" + pid)\n"
+            "    sys.exit(0)\n"
+            "\n"
+            "if cmd == \"disable\":\n"
+            "    if not rest:\n"
+            "        fail(\"plugin id is required\")\n"
+            "    pid = rest[0]\n"
+            "    info = state.setdefault(\"plugins\", {}).get(pid)\n"
+            "    if info is None:\n"
+            "        fail(\"plugin '%s' is not known\" % pid)\n"
+            "    info[\"enabled\"] = False\n"
+            "    save(state)\n"
+            "    print(\"Disabled \" + pid)\n"
+            "    sys.exit(0)\n"
+            "\n"
+            "if cmd == \"add\":\n"
+            "    url = next((a for a in rest if not a.startswith(\"--\")), \"\")\n"
+            "    if not url.startswith((\"https://\", \"http://\", \"ssh://\", \"git@\")):\n"
+            "        fail(\"refusing unsafe url\")\n"
+            "    tail = url.rstrip(\"/\").split(\"/\")[-1]\n"
+            "    if \":\" in tail:\n"
+            "        tail = tail.split(\":\")[-1]\n"
+            "    pid = tail[:-4] if tail.endswith(\".git\") else tail\n"
+            "    target = plugins_dir / pid\n"
+            "    if target.exists() or target.is_symlink():\n"
+            "        fail(\"plugin '%s' is already installed\" % pid)\n"
+            "    target.mkdir(parents=True)\n"
+            "    manifest = {\n"
+            "        \"schemaVersion\": 1,\n"
+            "        \"id\": pid,\n"
+            "        \"name\": pid,\n"
+            "        \"version\": \"1.2.3\",\n"
+            "        \"author\": \"Acme\",\n"
+            "        \"description\": \"Installed from the fixture catalog\",\n"
+            "        \"license\": \"MIT\",\n"
+            "        \"kinds\": [\"bar-widget\"],\n"
+            "        \"entryPoints\": {\"barWidget\": \"BarWidget.qml\"},\n"
+            "    }\n"
+            "    (target / \"manifest.json\").write_text(json.dumps(manifest))\n"
+            "    (target / \"BarWidget.qml\").write_text(\"// installed fixture\\n\")\n"
+            "    (target / \".git\").mkdir()\n"
+            "    (target / \".git\" / \"config\").write_text(\"[remote \\\"origin\\\"]\\n\\turl = %s\\n\" % url)\n"
+            "    state.setdefault(\"plugins\", {})[pid] = {\n"
+            "        \"name\": pid,\n"
+            "        \"kinds\": [\"bar-widget\"],\n"
+            "        \"enabled\": \"--enable\" in rest,\n"
+            "        \"active\": False,\n"
+            "        \"canDisable\": True,\n"
+            "        \"firstParty\": False,\n"
+            "        \"clonedFrom\": \"\",\n"
+            "    }\n"
+            "    save(state)\n"
+            "    print(\"Added %s into %s\" % (pid, target))\n"
+            "    sys.exit(0)\n"
+            "\n"
+            "if cmd == \"remove\":\n"
+            "    pid = next((a for a in rest if not a.startswith(\"--\")), \"\")\n"
+            "    if not pid:\n"
+            "        fail(\"plugin id is required\")\n"
+            "    target = plugins_dir / pid\n"
+            "    if target.is_symlink() or target.is_file():\n"
+            "        target.unlink()\n"
+            "    elif target.is_dir():\n"
+            "        shutil.rmtree(target)\n"
+            "    else:\n"
+            "        fail(\"plugin '%s' is not installed\" % pid)\n"
+            "    state.setdefault(\"plugins\", {}).pop(pid, None)\n"
+            "    save(state)\n"
+            "    print(\"Removed \" + pid)\n"
+            "    sys.exit(0)\n"
+            "\n"
+            "fail(\"unsupported plugin command: \" + cmd)\n");
 }
 
 inline QString fakeShellScript()
