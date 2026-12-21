@@ -10,6 +10,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 Concurrent Test)
+find_package(Python3 COMPONENTS Interpreter)
 
 # ---------------------------------------------------------------------------
 # Core library: shared by the CLI (omarchy-pm), the GUI and the tests.
@@ -84,6 +85,11 @@ if(BUILD_TESTING)
     target_compile_options(opm-gui-tests PRIVATE -Wall -Wextra)
     add_test(NAME gui COMMAND opm-gui-tests)
     set_tests_properties(gui PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+  endif()
+  if(Python3_Interpreter_FOUND AND TARGET omarchy-pm)
+    add_test(NAME cli
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_cli.py $<TARGET_FILE:omarchy-pm>)
+    set_tests_properties(cli PROPERTIES TIMEOUT 300)
   endif()
 endif()
 
