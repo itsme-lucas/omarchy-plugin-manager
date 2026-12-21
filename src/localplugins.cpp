@@ -222,12 +222,17 @@ LocalScanResult LocalScanner::scan(CommandLogs *logs) const
                 const QString id = o.value("id").toString().trimmed();
                 if (id.isEmpty())
                     continue;
+                const bool knownOnDisk = result.byId.contains(id);
                 LocalPlugin plugin = result.byId.value(id);
-                if (!result.byId.contains(id)) {
+                if (!knownOnDisk) {
                     plugin.id = id;
                     plugin.name = o.value("name").toString();
                     if (plugin.name.isEmpty())
                         plugin.name = id;
+                } else {
+                    const QString listedName = o.value("name").toString();
+                    if (!listedName.isEmpty() && (plugin.name.isEmpty() || plugin.name == id))
+                        plugin.name = listedName;
                 }
                 plugin.discovered = true;
                 plugin.enabled = o.value("enabled").toBool();

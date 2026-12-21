@@ -531,11 +531,12 @@ ActionResult Engine::setOrigin(const QString &pluginId, const QString &originIn,
                                          .arg(m_config.originsPath(), readError),
                                      ExitExternal, {{"path", m_config.originsPath()}});
 
-    // Read-only scan (never writes the cache) to report the detected origin and
-    // whether the plugin is a protected built-in.
+    // Scan to make sure the plugin exists, and to report its detected origin,
+    // built-in protection and effective origin without the current override.
+    // The scan never writes state; on dry-run the catalog cache is not written.
     LoadOptions loadOpts;
-    loadOpts.allowNetwork = false;
-    loadOpts.writeCache = false;
+    loadOpts.allowNetwork = true;
+    loadOpts.writeCache = !dryRun;
     loadOpts.tolerateCatalogMissing = true;
     loadOpts.ignoreOverrideIds << pluginId;
     const MergedState state = loadState(loadOpts);
@@ -554,6 +555,14 @@ ActionResult Engine::setOrigin(const QString &pluginId, const QString &originIn,
         detectedReason = r.originReason;
         builtin = r.builtin;
         break;
+    }
+    if (!found) {
+        return ActionResult::failure(QStringLiteral("plugin_not_found"),
+                                     QStringLiteral("plugin '%1' was not found in the catalog or locally; cannot set "
+                                                    "its origin")
+                                         .arg(pluginId),
+                                     ExitUsage, {{"pluginId", pluginId}, {"logs", logsToJson(state.logs).toVariantList()}},
+                                     state.warnings);
     }
 
     const auto existing = overrides.constFind(pluginId);

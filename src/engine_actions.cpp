@@ -734,6 +734,7 @@ ActionResult Engine::deleteInternal(const QString &pluginId, const ActionOptions
     plan.insert("symlinkTarget", symlinkTarget.isEmpty() ? QVariant() : QVariant(symlinkTarget));
     plan.insert("deleteCommand", backupPlan.deleteCommand);
     plan.insert("backupArchive", backupPlan.archivePath.isEmpty() ? QVariant() : QVariant(backupPlan.archivePath));
+    plan.insert("plannedBackupPath", backupPlan.archivePath.isEmpty() ? QVariant() : QVariant(backupPlan.archivePath));
     plan.insert("sidecarPath", backupPlan.sidecarPath.isEmpty() ? QVariant() : QVariant(backupPlan.sidecarPath));
     plan.insert("format", backupPlan.format);
     plan.insert("toolsAvailable", backupPlan.toolsAvailable);
@@ -774,11 +775,17 @@ ActionResult Engine::deleteInternal(const QString &pluginId, const ActionOptions
         details.insert("backup_failed", true);
         details.insert("pluginDeleted", false);
         details.insert("archiveCreated", false);
-        return ActionResult::failure(QStringLiteral("backup_failed"),
-                                     backupPlan.toolError.isEmpty()
-                                         ? QStringLiteral("backup tools are unavailable; deletion blocked")
-                                         : backupPlan.toolError + QStringLiteral("; deletion blocked"),
-                                     ExitBackup, withLogs(details, *logs), *warnings);
+        const QString msg = backupPlan.toolError.isEmpty()
+                                ? QStringLiteral("backup tools are unavailable; deletion blocked")
+                                : backupPlan.toolError + QStringLiteral("; deletion blocked");
+        if (!dry) {
+            appendHistory(makeEvent(id, rec->name, rec->origin, "backed_up_and_deleted", {}, rec->version,
+                                    "failed", msg,
+                                    QStringLiteral("backup tools unavailable; plugin not deleted"), *logs),
+                          warnings);
+        }
+        return ActionResult::failure(QStringLiteral("backup_failed"), msg, ExitBackup,
+                                     withLogs(details, *logs), *warnings);
     }
 
     if (dry) {
@@ -1009,11 +1016,15 @@ ActionResult Engine::backupCreateInternal(const QString &pluginId, const ActionO
         QVariantMap details = plan;
         details.insert("backup_failed", true);
         details.insert("archiveCreated", false);
-        return ActionResult::failure(QStringLiteral("backup_failed"),
-                                     backupPlan.toolError.isEmpty()
-                                         ? QStringLiteral("backup tools are unavailable")
-                                         : backupPlan.toolError,
-                                     ExitBackup, withLogs(details, *logs), *warnings);
+        const QString msg = backupPlan.toolError.isEmpty()
+                                ? QStringLiteral("backup tools are unavailable")
+                                : backupPlan.toolError;
+        if (!dry)
+            appendHistory(makeEvent(id, rec->name, rec->origin, "backed_up", {}, rec->version, "failed", msg,
+                                    QStringLiteral("backup tools unavailable"), *logs),
+                          warnings);
+        return ActionResult::failure(QStringLiteral("backup_failed"), msg, ExitBackup,
+                                     withLogs(details, *logs), *warnings);
     }
     if (dry) {
         QVariantMap data = plan;

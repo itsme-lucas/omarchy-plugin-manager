@@ -1,9 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=Omarchy Plugin Manager
-Comment=One line on what it does
-Exec=omarchy-plugin-manager %f
+Comment=Manage Omarchy shell plugins, origins, backups and history
+Exec=omarchy-plugin-manager
 Icon=omarchy-plugin-manager
 Terminal=false
-Categories=Utility;
+Categories=Utility;System;
+StartupNotify=true
 StartupWMClass=omarchy-plugin-manager

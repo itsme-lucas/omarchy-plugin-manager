@@ -1,61 +1,72 @@
-// omarchy-plugin-manager — one line on what it does.
+// omarchy-plugin-manager — native Qt Quick desktop app for managing Omarchy plugins.
 
 #include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
 #include <QQmlApplicationEngine>
-#include <QQmlContext>
+#include <QQmlError>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QTimer>
 #include <QUrl>
+#include <QVariant>
+
+#include <memory>
 
 #include "backend.h"
-#include "theme.h"
-#include "translator.h"
 
-int main(int argc, char *argv[]) {
+int main(int argc, char *argv[])
+{
     QGuiApplication app(argc, argv);
-    app.setApplicationName("omarchy-plugin-manager");
-    app.setApplicationVersion("0.1.0");
+    app.setApplicationName(QStringLiteral("omarchy-plugin-manager"));
+    app.setApplicationDisplayName(QStringLiteral("Omarchy Plugin Manager"));
+    app.setApplicationVersion(QStringLiteral("1.0.0"));
+    app.setOrganizationName(QStringLiteral("Omarchy"));
 
-    // Matches the window to omarchy-plugin-manager.desktop, so the compositor (Wayland app_id)
-    // and the launcher pick up the installed icon. The compiled-in copy covers
-    // a run from build/, and needs qt6-svg's icon engine.
-    app.setDesktopFileName("omarchy-plugin-manager");
-    app.setWindowIcon(QIcon::fromTheme("omarchy-plugin-manager", QIcon(":/omarchy-plugin-manager.svg")));
+    // Matches the installed .desktop file so the compositor (Wayland app_id)
+    // and launcher resolve the icon. The qrc copy covers running from build/.
+    app.setDesktopFileName(QStringLiteral("omarchy-plugin-manager"));
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("omarchy-plugin-manager"),
+                                       QIcon(QStringLiteral(":/omarchy-plugin-manager.svg"))));
 
-    QQuickStyle::setStyle("Material");
+    // Deliberately Basic, never Material: all controls are custom flat pastel
+    // rectangles with 1px borders and zero radius.
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
 
-    // Installed before anything is translated, and every qsTr() binding is
-    // re-evaluated when the Omarchy language changes.
-    Translator translator;
-    app.installTranslator(&translator);
-
-    Theme theme;
     Backend backend;
 
     QQmlApplicationEngine engine;
-    QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
-    engine.rootContext()->setContextProperty("translator", &translator);
-    engine.rootContext()->setContextProperty("theme", &theme);
-    engine.rootContext()->setContextProperty("backend", &backend);
-    engine.load(QUrl("qrc:/Main.qml"));
+    engine.setInitialProperties({{QStringLiteral("backend"), QVariant::fromValue(&backend)}});
+    QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] {
+        qWarning("QML object creation failed");
+    });
+    QObject::connect(&engine, &QQmlApplicationEngine::warnings, &app, [](const QList<QQmlError> &errors) {
+        for (const QQmlError &error : errors)
+            qWarning("%s", qPrintable(error.toString()));
+    });
+    engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;
+
+    backend.initialize();
 
     // `omarchy agent look app` runs the app offscreen with these set, to see
     // the window without a display: size it to OMARCHY_LOOK_SIZE when given,
     // press the keys in OMARCHY_LOOK_KEYS through the window's Shortcuts,
     // save it once it has settled, and quit.
     if (const QString shot = qEnvironmentVariable("OMARCHY_LOOK_SCREENSHOT"); !shot.isEmpty()) {
-        const QStringList size = qEnvironmentVariable("OMARCHY_LOOK_SIZE").split('x');
-        if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()); window && size.size() == 2)
-            window->resize(size[0].toInt(), size[1].toInt());
-        const QStringList keys = qEnvironmentVariable("OMARCHY_LOOK_KEYS").split(' ', Qt::SkipEmptyParts);
+        if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst())) {
+            const QStringList size = qEnvironmentVariable("OMARCHY_LOOK_SIZE").split(QLatin1Char('x'));
+            if (size.size() == 2)
+                window->resize(size[0].toInt(), size[1].toInt());
+        }
+        const QStringList keys = qEnvironmentVariable("OMARCHY_LOOK_KEYS").split(QLatin1Char(' '), Qt::SkipEmptyParts);
         for (int i = 0; i < keys.size(); ++i) {
             QTimer::singleShot(800 + i * 300, &app, [&engine, key = QKeySequence(keys[i])] {
-                for (QObject *shortcut : engine.rootObjects().constFirst()->findChildren<QObject *>()) {
+                if (engine.rootObjects().isEmpty())
+                    return;
+                const auto shortcuts = engine.rootObjects().constFirst()->findChildren<QObject *>();
+                for (QObject *shortcut : shortcuts) {
                     if (qstrcmp(shortcut->metaObject()->className(), "QQuickShortcut") == 0
                         && shortcut->property("enabled").toBool()
                         && QKeySequence(shortcut->property("sequence").toString()) == key) {
@@ -65,11 +76,31 @@ int main(int argc, char *argv[]) {
                 }
             });
         }
-        const int delay = qEnvironmentVariableIsSet("OMARCHY_LOOK_DELAY_MS") ? qEnvironmentVariableIntValue("OMARCHY_LOOK_DELAY_MS") : 1500;
-        QTimer::singleShot(800 + keys.size() * 300 + delay, &app, [&engine, shot] {
-            if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()))
-                window->grabWindow().save(shot);
-            QCoreApplication::quit();
+        const int delay = qEnvironmentVariableIsSet("OMARCHY_LOOK_DELAY_MS")
+                              ? qEnvironmentVariableIntValue("OMARCHY_LOOK_DELAY_MS")
+                              : 1500;
+        QTimer::singleShot(800 + keys.size() * 300 + delay, &app, [&app, &engine, &backend, shot] {
+            auto *window = engine.rootObjects().isEmpty()
+                               ? nullptr
+                               : qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+            if (!window) {
+                QCoreApplication::quit();
+                return;
+            }
+            // Give the async catalog/local refresh a moment to settle, but
+            // never wait for a full network timeout in a screenshot run.
+            auto *settle = new QTimer(&app);
+            settle->setInterval(150);
+            auto waited = std::make_shared<int>(0);
+            QObject::connect(settle, &QTimer::timeout, &app, [&app, &backend, window, shot, settle, waited] {
+                *waited += 150;
+                if (!backend.busy() || *waited >= 6000) {
+                    settle->stop();
+                    window->grabWindow().save(shot);
+                    QCoreApplication::quit();
+                }
+            });
+            settle->start();
         });
     }
 

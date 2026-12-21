@@ -2,5 +2,12 @@
     <qresource prefix="/">
         <file>Main.qml</file>
         <file alias="omarchy-plugin-manager.svg">../share/omarchy-plugin-manager.svg</file>
+        <file>components/qmldir</file>
+        <file>components/ActionDialog.qml</file>
+        <file>components/Badge.qml</file>
+        <file>components/FlatButton.qml</file>
+        <file>components/FlatScrollBar.qml</file>
+        <file>components/HistoryRow.qml</file>
+        <file>components/PluginRow.qml</file>
     </qresource>
 </RCC>

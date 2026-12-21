@@ -38,13 +38,14 @@ target_compile_options(omarchy-pm-core PUBLIC -Wall -Wextra)
 # src/cli_main.cpp and src/cli*.cpp. Claude owns those files; the target is
 # created automatically as soon as src/cli_main.cpp exists.
 # ---------------------------------------------------------------------------
-if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/cli_main.cpp)
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/cli_main.cpp OR EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/cli/main.cpp)
   file(GLOB OPM_CLI_SOURCES CONFIGURE_DEPENDS
-    src/cli_main.cpp src/cli_main.h src/cli*.cpp src/cli*.h src/cli/*.cpp src/cli/*.h)
+    src/cli_main.cpp src/cli_main.h src/cli*.cpp src/cli*.h src/cli/main.cpp src/cli/*.cpp src/cli/*.h)
   list(REMOVE_DUPLICATES OPM_CLI_SOURCES)
   add_executable(omarchy-pm ${OPM_CLI_SOURCES})
   target_link_libraries(omarchy-pm PRIVATE omarchy-pm-core)
   target_compile_options(omarchy-pm PRIVATE -Wall -Wextra)
+  target_compile_definitions(omarchy-pm PRIVATE OMARCHY_PM_VERSION="${PROJECT_VERSION}")
 endif()
 
 # ---------------------------------------------------------------------------

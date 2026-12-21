@@ -1,3 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="14" fill="#FFD60A"/>
+  <!-- Flat pastel plugin manager mark: opaque fills, zero radius, dark ink. -->
+  <rect x="0" y="0" width="64" height="64" fill="#F4EFE4"/>
+  <rect x="2" y="2" width="60" height="60" fill="none" stroke="#1E2430" stroke-width="2"/>
+  <rect x="10" y="10" width="44" height="18" fill="#CFE0CC" stroke="#1E2430" stroke-width="2"/>
+  <rect x="16" y="17" width="10" height="4" fill="#1E2430"/>
+  <rect x="30" y="17" width="18" height="4" fill="#565E6E"/>
+  <rect x="10" y="36" width="44" height="18" fill="#F3E3AE" stroke="#1E2430" stroke-width="2"/>
+  <rect x="16" y="43" width="16" height="4" fill="#1E2430"/>
+  <rect x="36" y="43" width="12" height="4" fill="#565E6E"/>
+  <rect x="28" y="28" width="8" height="8" fill="#F2C9C4" stroke="#1E2430" stroke-width="2"/>
 </svg>
