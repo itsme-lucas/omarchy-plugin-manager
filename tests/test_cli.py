@@ -452,6 +452,14 @@ class CliTest(unittest.TestCase):
         doc = self.run_json("origin", "set", "acme.weather", "bogus", "--json", expect=2)
         self.assertEqual(doc["error"]["code"], "invalid_arguments")
 
+    def test_json_envelope_is_default_for_piped_output(self):
+        proc = self.run_cli("catalog", "list")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        doc = json.loads(proc.stdout)
+        self.assertEqual(set(doc.keys()), {"ok", "data", "error", "warnings"})
+        self.assertTrue(doc["ok"])
+        self.assertIn("items", doc["data"])
+
     def test_catalog_list_status_and_filters(self):
         doc = self.run_json("catalog", "list", "--refresh", "--json")
         records = doc["data"].get("items", doc["data"].get("records", doc["data"].get("plugins", [])))
@@ -715,7 +723,7 @@ class CliTest(unittest.TestCase):
     def test_backup_create_and_restore_roundtrip(self):
         self.make_plugin("com.example.custom", name="Custom Local", enabled=False,
                          extra_files={"notes.txt": "restore me\n", "nested/file.txt": "hello"})
-        doc = self.run_json("backup", "create", "com.example.custom", "--yes", "--json")
+        doc = self.run_json("backup", "create", "com.example.custom", "--json")
         archive = doc["data"].get("backupArchive") or doc["data"].get("archivePath") or doc["data"].get("backup", {}).get("archivePath")
         self.assertTrue(archive and Path(archive).exists(), doc)
         self.assertTrue((self.plugins / "com.example.custom").exists())
