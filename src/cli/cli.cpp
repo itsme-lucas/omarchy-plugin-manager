@@ -42,7 +42,7 @@ Usage:
   omarchy-pm origin set <plugin> <custom|official> [--dry-run] [--json]
   omarchy-pm origin clear <plugin> [--dry-run] [--json]
   omarchy-pm history list [--limit N] [--json]
-  omarchy-pm backup create <plugin> [--dry-run] [--yes] [--json]
+  omarchy-pm backup create <plugin> [--dry-run] [--json]
   omarchy-pm backup restore <archive> [--enable] [--dry-run] [--yes] [--json]
 
 Global options:
@@ -781,10 +781,14 @@ int Cli::run(int argc, char **argv)
             [&](const ActionOptions &ao) { return engine.deletePlugin(subject, ao); }, ExitBackup);
     }
     case Verb::BackupCreate: {
-        return runGated(
-            verb, options, QStringLiteral("back up plugin '%1'").arg(subject), interactive,
-            [&]() { return engine.backupCreate(subject, ActionOptions{true, false, {}}); },
-            [&](const ActionOptions &ao) { return engine.backupCreate(subject, ao); }, ExitBackup);
+        // Creating a backup is non-destructive and needs no confirmation gate.
+        ActionOptions actionOptions;
+        actionOptions.dryRun = options.dryRun;
+        actionOptions.confirmed = true;
+        ActionResult result = engine.backupCreate(subject, actionOptions);
+        if (options.dryRun && result.ok)
+            result.data.insert("dryRun", true);
+        return emitResult(verb, result, options);
     }
     case Verb::BackupRestore: {
         return runGated(
