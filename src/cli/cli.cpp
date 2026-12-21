@@ -78,7 +78,7 @@ struct Options {
     QString search;
     QString originFilter;
     QString stateFilter;
-    int limit = -1;
+    int limit = 0;
     int offset = 0;
     QStringList positional;
 };
@@ -760,7 +760,7 @@ int Cli::run(int argc, char **argv)
     case Verb::Status:
         return emitResult(verb, engine.status(subject), options);
     case Verb::HistoryList:
-        return emitResult(verb, engine.historyList(options.limitSet ? options.limit : -1), options);
+        return emitResult(verb, engine.historyList(options.limit), options);
     case Verb::Enable: {
         return runGated(
             verb, options, QStringLiteral("enable plugin '%1'").arg(subject), interactive,

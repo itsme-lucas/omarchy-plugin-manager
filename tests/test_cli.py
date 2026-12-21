@@ -450,7 +450,7 @@ class CliTest(unittest.TestCase):
 
     def test_catalog_list_status_and_filters(self):
         doc = self.run_json("catalog", "list", "--refresh", "--json")
-        records = doc["data"].get("records", doc["data"].get("plugins", []))
+        records = doc["data"].get("items", doc["data"].get("records", doc["data"].get("plugins", [])))
         self.assertEqual(len(records), 3)
         by_id = {r["id"]: r for r in records}
         self.assertEqual(by_id["acme.weather"]["origin"], "official")
@@ -459,7 +459,7 @@ class CliTest(unittest.TestCase):
         self.assertTrue(Path(self.data / "catalog-cache.json").exists())
 
         doc = self.run_json("catalog", "list", "--search", "weather", "--origin", "official", "--json")
-        records = doc["data"].get("records", doc["data"].get("plugins", []))
+        records = doc["data"].get("items", doc["data"].get("records", doc["data"].get("plugins", [])))
         self.assertEqual([r["id"] for r in records], ["acme.weather"])
 
         doc = self.run_json("status", "acme.weather", "--json")
