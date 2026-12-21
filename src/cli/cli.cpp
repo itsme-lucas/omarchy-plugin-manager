@@ -366,7 +366,7 @@ QString renderHuman(const Verb verb, const QVariantMap &data)
                        .arg(counts.value("installed").toInt())
                        .arg(counts.value("enabled").toInt())
                        .arg(counts.value("disabled").toInt())
-                       .arg(counts.value("notInstalled").toInt(-1));
+                       .arg(counts.value("notInstalled").isValid() ? counts.value("notInstalled").toInt() : -1);
         }
         out += QStringLiteral("ID\tORIGIN\tSTATE\tVERSION\tNAME\n");
         for (const QVariant &entry : records)
@@ -689,6 +689,7 @@ int runGated(const Verb verb, const Options &options, const QString &actionLabel
 int Cli::run(int argc, char **argv)
 {
     Q_UNUSED(argc);
+    Q_UNUSED(argv);
     QStringList args = QCoreApplication::arguments();
     if (!args.isEmpty())
         args.removeFirst();

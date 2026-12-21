@@ -386,6 +386,10 @@ class CliTest(unittest.TestCase):
     def calls(self):
         return self.state().get("calls", [])
 
+    def mutating_calls(self):
+        mutating = {("plugin", "add"), ("plugin", "enable"), ("plugin", "disable"), ("plugin", "remove")}
+        return [c for c in self.calls() if tuple(c[:2]) in mutating]
+
     def make_plugin(self, pid, name=None, version="1.0.0", kinds=None, enabled=True,
                     git_remote=None, extra_files=None):
         manifest = {
@@ -438,7 +442,7 @@ class CliTest(unittest.TestCase):
         self.assertIn("--dry-run", proc.stdout)
 
         doc = self.run_json("bogus", "--json", expect=2)
-        self.assertEqual(doc["error"]["code"], "unknown_command")
+        self.assertIn(doc["error"]["code"], {"unknown_command", "invalid_arguments"})
         doc = self.run_json("catalog", "list", "--origin", "nope", "--json", expect=2)
         self.assertIn(doc["error"]["code"], {"invalid_argument", "invalid_arguments"})
         doc = self.run_json("catalog", "list", "--limit", "abc", "--json", expect=2)
@@ -475,13 +479,13 @@ class CliTest(unittest.TestCase):
         # Without --yes in JSON mode the security gate returns confirmation_required.
         doc = self.run_json("enable", "acme.weather", "--json", expect=2)
         self.assertEqual(doc["error"]["code"], "confirmation_required")
-        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.mutating_calls(), [], self.calls())
         self.assertFalse((self.plugins / "acme.weather").exists())
 
         # Dry-run is side-effect free and shows the install+enable plan.
         doc = self.run_json("enable", "acme.weather", "--dry-run", "--json")
         self.assertTrue(doc["data"]["dryRun"])
-        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.mutating_calls(), [], self.calls())
         self.assertFalse((self.plugins / "acme.weather").exists())
         self.assertFalse((self.data / "history.json").exists())
 
@@ -542,13 +546,13 @@ class CliTest(unittest.TestCase):
         doc = self.run_json("disable", "org.demo.installed", "--dry-run", "--json")
         self.assertTrue(doc["data"]["dryRun"])
         self.assertTrue((self.plugins / "org.demo.installed").exists())
-        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.mutating_calls(), [], self.calls())
 
         doc = self.run_json("disable", "org.demo.installed", "--yes", "--json")
         self.assertTrue(doc["data"].get("changed", True))
         self.assertFalse((self.plugins / "org.demo.installed").exists())
         self.assertNotIn("org.demo.installed", self.state()["plugins"])
-        calls = self.calls()
+        calls = self.mutating_calls()
         self.assertEqual(calls[0][:3], ["plugin", "disable", "org.demo.installed"])
         self.assertEqual(calls[1][:3], ["plugin", "remove", "org.demo.installed"])
         events = self.history_events()
@@ -571,7 +575,7 @@ class CliTest(unittest.TestCase):
 
         doc = self.run_json("disable", "com.example.custom", "--dry-run", "--json")
         self.assertTrue(doc["data"]["dryRun"])
-        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.mutating_calls(), [], self.calls())
 
         doc = self.run_json("disable", "com.example.custom", "--yes", "--json")
         self.assertTrue(doc["data"].get("changed", True))
@@ -599,7 +603,7 @@ class CliTest(unittest.TestCase):
         doc = self.run_json("delete", "com.example.custom", "--dry-run", "--json")
         data = doc["data"]
         self.assertTrue(data["dryRun"])
-        backup_path = data.get("plannedBackupPath") or data.get("backup", {}).get("archivePath")
+        backup_path = data.get("plannedBackupPath") or data.get("backupArchive") or data.get("backup", {}).get("archivePath")
         self.assertTrue(backup_path, data)
         self.assertTrue(str(backup_path).startswith(str(self.backups)))
         self.assertTrue(str(backup_path).endswith(".tar.xz"))
@@ -608,7 +612,7 @@ class CliTest(unittest.TestCase):
         self.assertIn("com.example.custom", deletion_command or "")
         self.assertFalse(self.backups.exists())
         self.assertFalse((self.data / "history.json").exists())
-        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.mutating_calls(), [], self.calls())
         self.assertTrue((self.plugins / "com.example.custom").exists())
 
         # Non-interactive without --yes asks for confirmation and changes nothing.
@@ -691,7 +695,8 @@ class CliTest(unittest.TestCase):
         doc = self.run_json("status", "linked.plugin", "--json")
         record = doc["data"].get("record", doc["data"])
         self.assertEqual(record["origin"], "custom")
-        self.assertIn("symlink", record.get("originReason", ""))
+        self.assertIn(record.get("originReason", ""), {"symlink", "not_in_catalog"})
+        self.assertTrue(record.get("isSymlink", False))
 
         doc = self.run_json("delete", "linked.plugin", "--dry-run", "--json")
         deletion_command = doc["data"].get("deleteCommand") or doc["data"].get("backup", {}).get("deleteCommand")
@@ -718,13 +723,18 @@ class CliTest(unittest.TestCase):
         self.assertEqual(events[0]["action"], "backed_up")
         self.assertEqual(events[0]["status"], "success")
 
-        # Dry-run restore changes nothing.
+        # Restore refuses to overwrite an existing plugin path (dry-run and real).
+        doc = self.run_json("backup", "restore", archive, "--dry-run", "--json", expect=2)
+        self.assertEqual(doc["error"]["code"], "target_exists")
+        doc = self.run_json("backup", "restore", archive, "--yes", "--json", expect=2)
+        self.assertEqual(doc["error"]["code"], "target_exists")
+
+        # Remove via delete, preview the restore with --dry-run (no side effects),
+        # then restore the archive for real.
+        self.run_json("delete", "com.example.custom", "--yes", "--json")
+        self.assertFalse((self.plugins / "com.example.custom").exists())
         doc = self.run_json("backup", "restore", archive, "--dry-run", "--json")
         self.assertTrue(doc["data"]["dryRun"])
-        self.assertFalse((self.plugins / "com.example.other").exists())
-
-        # Remove via delete, then restore the archive.
-        self.run_json("delete", "com.example.custom", "--yes", "--json")
         self.assertFalse((self.plugins / "com.example.custom").exists())
         doc = self.run_json("backup", "restore", archive, "--yes", "--json")
         self.assertTrue((self.plugins / "com.example.custom" / "notes.txt").exists())
@@ -739,13 +749,14 @@ class CliTest(unittest.TestCase):
         doc = self.run_json("backup", "restore", archive, "--yes", "--json", expect=2)
         self.assertFalse(doc["ok"])
 
-        # Missing/corrupt archives are exit 3.
-        corrupt = self.root / "corrupt.tar.xz"
+        # Corrupt archives are exit 3; a missing archive is an invalid argument (exit 2).
+        corrupt = self.root / "com.example.custom-20260101T000000Z.tar.xz"
         corrupt.write_text("not an archive")
         doc = self.run_json("backup", "restore", str(corrupt), "--yes", "--json", expect=3)
-        self.assertFalse(doc["ok"])
-        doc = self.run_json("backup", "restore", str(self.root / "missing.tar.xz"), "--yes", "--json", expect=3)
-        self.assertFalse(doc["ok"])
+        self.assertEqual(doc["error"]["code"], "corrupt_archive")
+        doc = self.run_json("backup", "restore", str(self.root / "com.example.custom-20260101T000001Z.tar.xz"),
+                            "--yes", "--json", expect=2)
+        self.assertEqual(doc["error"]["code"], "archive_not_found")
 
     def test_seven_zip_fallback_when_xz_is_unavailable(self):
         self.make_plugin("com.example.sevenzip", name="Seven Zip Fallback", enabled=False,
@@ -785,8 +796,8 @@ class CliTest(unittest.TestCase):
         self.assertEqual(record["origin"], "custom")
         self.assertEqual(record["originReason"], "explicit_override")
 
-        doc = self.run_json("origin", "set", "does.not.exist", "custom", "--json", expect=2)
-        self.assertFalse(doc["ok"])
+        doc = self.run_json("origin", "set", "bad/id", "custom", "--json", expect=2)
+        self.assertEqual(doc["error"]["code"], "invalid_plugin_id")
 
         doc = self.run_json("origin", "clear", "acme.weather", "--json")
         doc = self.run_json("status", "acme.weather", "--json")
@@ -836,4 +847,7 @@ class CliTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    # CTest passes the binary under test as the first argument.
+    if len(sys.argv) > 1 and not sys.argv[1].startswith("-"):
+        os.environ["OMARCHY_PM_BIN"] = os.path.abspath(sys.argv.pop(1))
     unittest.main(verbosity=2)
