@@ -357,8 +357,8 @@ omarchy-pm origin clear my-hover-bar --json
 ```
 
 - `origin set <plugin> <custom|official>` atomically writes an override to `origins.json` under
-  the state lock. Valid unknown IDs are allowed (useful to mark a future plugin); invalid ID →
-  `invalid_plugin_id` (exit 2).
+  the state lock. The plugin must be known in the catalog or locally; an unknown ID →
+  `plugin_not_found` (exit 2), an invalid ID → `invalid_plugin_id` (exit 2).
 - `--dry-run` shows the decision (`data.dryRun:true`) without writing.
 - Protected built-ins accept the call but remain `official`/`builtin` with warning
   `builtin_protected: ...`; overrides never weaken their protection.
@@ -766,5 +766,5 @@ each process).
 - The catalog is fetched as a single ~16 MB JSON document and cached; the first uncached
   `catalog list`/`status`/action call can take several seconds. The desktop app refreshes
   asynchronously and opens from cache/local state first.
-- `origin set` accepts valid unknown IDs so overrides can be pre-seeded; such IDs are not
-  returned by `status` until the plugin exists or appears in the catalog.
+- `origin set` requires the plugin to be known in the merged catalog/local state; it cannot
+  pre-seed an override for an unknown ID (`plugin_not_found`, exit 2).
