@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Omarchy Plugin Manager
+Comment=One line on what it does
+Exec=omarchy-plugin-manager %f
+Icon=omarchy-plugin-manager
+Terminal=false
+Categories=Utility;
+StartupWMClass=omarchy-plugin-manager
