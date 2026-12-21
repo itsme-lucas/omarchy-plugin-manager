@@ -323,6 +323,9 @@ class CliTest(unittest.TestCase):
         self.fake_omarchy = self.root / "fake-omarchy"
         self.fake_omarchy.write_text(FAKE_OMARCHY)
         self.fake_omarchy.chmod(0o755)
+        self.fake_shell = self.root / "fake-omarchy-shell"
+        self.fake_shell.write_text("#!/bin/sh\necho \"fake-omarchy-shell $*\"\n# never call the real live omarchy-shell\nexit 0\n")
+        self.fake_shell.chmod(0o755)
         self.env = os.environ.copy()
         self.env.update({
             "HOME": str(self.home),
@@ -334,6 +337,7 @@ class CliTest(unittest.TestCase):
             "OMARCHY_PM_PLUGINS_DIR": str(self.plugins),
             "OMARCHY_PM_CATALOG_URL": SERVER_URL,
             "OMARCHY_PM_OMARCHY_BIN": str(self.fake_omarchy),
+            "OMARCHY_PM_SHELL_BIN": str(self.fake_shell),
             "OMARCHY_PM_LOCK_TIMEOUT_MS": "3000",
             "FAKE_OMARCHY_STATE": str(self.state_file),
         })
