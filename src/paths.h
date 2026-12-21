@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDateTime>
 #include <QString>
 #include <QStringList>
 
@@ -28,7 +29,7 @@ struct Config {
 
 QString isoNowUtc();
 QString compactUtcNow();
-QString isoTimestamp(const class QDateTime &utc);
+QString isoTimestamp(const QDateTime &utc);
 
 // Plugin ids: ^[A-Za-z0-9][A-Za-z0-9._-]*$ and never containing "..".
 bool isValidPluginId(const QString &id);

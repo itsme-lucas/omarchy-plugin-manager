@@ -167,7 +167,7 @@ LocalScanResult LocalScanner::scan(CommandLogs *logs) const
             const QString entryName = info.fileName();
             if (entryName.startsWith('.'))
                 continue;
-            const bool isSymlink = info.isSymlink();
+            const bool isSymlink = info.isSymLink();
             if (!isSymlink && !info.isDir())
                 continue;
             LocalPlugin plugin;

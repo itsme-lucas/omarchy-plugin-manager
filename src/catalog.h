@@ -3,6 +3,7 @@
 #include "paths.h"
 #include "types.h"
 
+#include <QByteArray>
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
@@ -39,6 +40,7 @@ struct CatalogLoadResult {
     QStringList warnings;
     ActionError error;
     int exitCode = 0;
+    QByteArray rawBytes; // raw catalog JSON as fetched from the network
 };
 
 // Loads the official catalog from network or the on-disk cache. The cache is

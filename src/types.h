@@ -179,6 +179,7 @@ struct PluginRecord {
     QStringList tags;
     QString license;
     QString installUrl;     // validated git URL for web install, empty if unavailable
+    QString installUrlError; // why installUrl is empty (not serialized)
     bool discovered = false;
     QString clonedFrom;
 
