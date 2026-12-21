@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 // One catalog/local plugin row. Contextual actions are shown based on origin

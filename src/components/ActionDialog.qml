@@ -123,7 +123,7 @@ Popup {
                                 text: modelData.value
                                 color: popup.theme.text
                                 font.pixelSize: 12
-                                font.family: modelData.mono ? "monospace" : Qt.application.font.family
+                                font.family: modelData.mono ? "monospace" : ""
                                 wrapMode: Text.WrapAnywhere
                                 Layout.fillWidth: true
                             }

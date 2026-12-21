@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic
 
 // Flat pastel push button: 1px border, zero radius, dark text, no hover effects
 // beyond a solid pastel fill change.
