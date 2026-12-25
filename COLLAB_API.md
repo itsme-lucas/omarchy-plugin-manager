@@ -1,5 +1,11 @@
 # Core ↔ CLI collaboration contract
 
+> **Packaging/publishing note:** the repository root is also an Omarchy 4.5/4.6+ bar-widget
+> plugin (`manifest.json`, `BarWidget.qml`, `Panel.qml`, `preview.png`). First-run setup
+> (`bin/build-app`) installs the pinned x86_64 GitHub release archive after verifying its
+> SHA-256 into `~/.local`, and falls back to a local CMake build with `--source` or when the
+> download fails. See `README.md` and `AGENT_GUIDE.md` §10.1 for the user/agent flow.
+
 Owner: OpenCode (`feature/core-gui`).
 Consumers: GUI (`src/backend.*`, `src/Main.qml`) and CLI (`src/cli_main.cpp`, `src/cli*`, owned by Claude on `feature/cli-docs`).
 

@@ -5,6 +5,10 @@ C++ core library (`omarchy-pm-core`) as the native desktop GUI and reads/writes 
 state store, so an agent never has to scrape UI state. Every command is deterministic and
 has a machine-readable JSON mode.
 
+The repository root is also an Omarchy 4.5/4.6+ bar-widget plugin
+(`io.github.itsme-lucas.omarchy-plugin-manager`) whose first-run setup installs the app and
+CLI from a pinned release; see §10.1.
+
 Read the safety rules first, then use the quick-start recipes. All examples are copy-pasteable.
 
 ---
@@ -101,9 +105,11 @@ Source data used for merging:
   `{path, content}`. The guide is installed at
   `~/.local/share/doc/omarchy-plugin-manager/AGENT_GUIDE.md` and can be overridden with
   `OMARCHY_PM_GUIDE`.
-- **Shared agent skill:** `~/.agents/skills/omarchy-pm/SKILL.md` (linked into the Claude Code
-  and Codex skill directories) gives agents a short operating checklist and points to
-  `omarchy-pm guide` for the full reference.
+- **Shared agent skill:** installs to
+  `~/.local/share/omarchy-plugin-manager/skills/omarchy-pm/SKILL.md`. Symlink or copy it to
+  `~/.agents/skills/omarchy-pm` (and your harness skill directory, e.g. `~/.claude/skills`
+  or `~/.codex/skills`) to make it auto-discoverable. It gives agents a short operating
+  checklist and points to `omarchy-pm guide` for the full reference.
 
 ### 3.1 Envelope (always has all four keys)
 
@@ -694,6 +700,39 @@ omarchy-pm disable org.demo.installed --yes --json
 
 ## 10. GUI overview (same core and state)
 
+### 10.1 Installing the Omarchy plugin, app and CLI
+
+The repository root is a marketplace-ready Omarchy 4.5 / 4.6+ `bar-widget` plugin:
+
+```bash
+omarchy plugin add https://github.com/itsme-lucas/omarchy-plugin-manager.git --enable
+omarchy plugin update io.github.itsme-lucas.omarchy-plugin-manager   # later updates
+```
+
+Click the puzzle icon in the bar to open its panel. It shows live installed/enabled
+plugin counts from `omarchy plugin list --json`, and offers:
+
+- **Open Plugin Manager** when `omarchy-plugin-manager` is installed (or right-click the
+  bar icon).
+- **Set up app** when it is missing. This opens a floating terminal running the plugin's
+  `bin/build-app`: on x86_64 it downloads the pinned GitHub release archive
+  (`omarchy-plugin-manager-1.0.0-x86_64.tar.gz`), verifies its SHA-256, and installs
+  `omarchy-plugin-manager`, `omarchy-pm`, the `.desktop` entry, icon, guide, README,
+  LICENSE and skill payload into `~/.local`. No build tools or root access are needed.
+- **Check again** to re-probe the app/CLI and plugin counts.
+
+On other architectures, with `bin/build-app --source`, or when the download fails, setup
+falls back to a local CMake build. That needs Qt 6.5+ development packages (Core, Gui,
+Network, Qml, Quick, QuickControls2, Concurrent, Test), the Qt 6 SVG image format plugin
+(`qt6-svg`), CMake 3.21+, a C++17 compiler, and `tar` plus `xz` (or `7z`) for backups.
+Everything still installs into `~/.local` and `~/.cache` with no root access. Manual
+build from a checkout: `bin/build`, `bin/test`, `cmake --install build --prefix ~/.local`.
+
+Remove the plugin with `omarchy plugin remove io.github.itsme-lucas.omarchy-plugin-manager`.
+To remove the app/CLI as well, delete the installed binaries, desktop entry, icon, docs,
+and state directories listed in `README.md` (back up any archives under
+`~/.local/share/omarchy-plugin-manager/backups/` first).
+
 `omarchy-plugin-manager` is a standalone native Qt Quick desktop window (launched from the
 app launcher or `omarchy-plugin-manager`). It shares `omarchy-pm-core`, `history.json`,
 `origins.json`, the catalog cache, backups and `state.lock` with the CLI.
@@ -765,6 +804,7 @@ each process).
 | QML/UI error or blank panel | Launch from a terminal to see stderr/QML warnings, check the in-app log panel, and run `bin/test` offscreen. |
 | Catalog list is large | Default `--limit` is `0` (all). Use `--search`, `--origin`, `--state`, `--limit N`, `--offset N` to narrow results. |
 | JSON output is large | `status` and `catalog list` include raw scan logs in `data.logs`. Add `--no-logs` to omit them (error diagnostics are kept). |
+| `build-app: missing 'cmake'` on first-run setup | An older plugin checkout was trying to build from source. Update the plugin (`omarchy plugin update io.github.itsme-lucas.omarchy-plugin-manager`, or remove and re-add it) and click **Set up app** again; current `bin/build-app` installs the pinned x86_64 release without build tools. |
 
 ---
 

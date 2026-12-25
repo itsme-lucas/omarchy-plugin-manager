@@ -10,6 +10,20 @@ description: >
 Omarchy Plugin Manager desktop app. It is on `PATH` (`~/.local/bin/omarchy-pm`) and is
 built for agents.
 
+If `omarchy-pm` is not installed yet, add the Omarchy plugin
+`io.github.itsme-lucas.omarchy-plugin-manager`:
+
+```bash
+omarchy plugin add https://github.com/itsme-lucas/omarchy-plugin-manager.git --enable
+```
+
+Then open the puzzle icon's panel and choose **Set up app**. On x86_64 it downloads the
+pinned GitHub release archive, verifies its SHA-256, and installs `omarchy-pm` and the
+desktop app into `~/.local` without needing build tools or root access (source build
+fallback: `bin/build-app --source`). Confirm with `omarchy-pm --version` before running
+any command below; existing installs can update the plugin with
+`omarchy plugin update io.github.itsme-lucas.omarchy-plugin-manager`.
+
 **Before mutating anything, read the full guide:** run `omarchy-pm guide` (or read
 `~/.local/share/doc/omarchy-plugin-manager/AGENT_GUIDE.md`, or `AGENT_GUIDE.md` in the
 app repo). `omarchy-pm --help` lists every command and exit code.

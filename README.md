@@ -24,7 +24,7 @@ omarchy-plugin-manager/
 ├── share/                    .desktop entry, SVG icon, shared agent skill
 ├── AGENT_GUIDE.md            complete agent/CLI reference and schemas
 ├── bin/build, bin/test       build/test helpers
-├── bin/build-app             user-level build + install used by the plugin panel
+├── bin/build-app             installs the pinned release, or builds from source with --source
 └── CMakeLists.txt
 ```
 
@@ -35,6 +35,12 @@ runtime dependencies beyond Omarchy. On x86_64, first-run setup downloads the pi
 GitHub release archive, verifies its SHA-256, and installs the desktop app and CLI into
 `~/.local`; no build tools or root access are needed. Backups need `tar` plus `xz` (or
 `7z`), which Omarchy already includes.
+
+The pinned release is [v1.0.0](https://github.com/itsme-lucas/omarchy-plugin-manager/releases/tag/v1.0.0):
+asset `omarchy-plugin-manager-1.0.0-x86_64.tar.gz`, SHA-256
+`1818fada8557a87cf275fc9317f78c04c93737fb79225751a776f67b8fac696a`. The archive contains the
+app and CLI binaries built from this repository's source at the release commit, plus the
+`.desktop` entry, icon, guide, README, LICENSE, and skill payload.
 
 ```bash
 omarchy plugin add https://github.com/itsme-lucas/omarchy-plugin-manager.git --enable
@@ -85,9 +91,9 @@ rm -rf ~/.cache/omarchy-plugin-manager
 
 `~/.local/share/omarchy-plugin-manager/` holds the catalog cache, history, origin
 overrides, lockfile, backups, and installed skill copy. Backups are deleted too, so copy
-any archive you want to keep from its `backups/` folder first. The shared skill symlinks
-in `~/.agents/skills`, `~/.claude/skills`, and `~/.codex/skills` point at that folder and
-stop resolving once it is removed.
+any archive you want to keep from its `backups/` folder first. If you linked the installed
+skill into `~/.agents/skills` (or a harness skill directory), remove those symlinks too;
+they point at that folder and stop resolving once it is removed.
 
 ## Features
 
@@ -143,6 +149,12 @@ Install for your user (binary, CLI, `.desktop`, icon, guide, skill payload):
 cmake --install build --prefix ~/.local
 ```
 
+To cut a new release, bump `version` and `release_sha256` in `bin/build-app`, build with
+`bin/build`, stage the install tree into `omarchy-plugin-manager-<version>-x86_64/` (adding
+`README.md` under `share/doc/omarchy-plugin-manager/`), tar it as
+`omarchy-plugin-manager-<version>-x86_64.tar.gz`, and attach it to the matching GitHub
+release tag.
+
 Then launch **Omarchy Plugin Manager** from the app launcher (`Super + Space`) or run
 `omarchy-plugin-manager`; the CLI is available as `omarchy-pm` (on Omarchy's default PATH,
 `~/.local/bin`).
@@ -185,9 +197,11 @@ confirmation required, `3` backup failed/aborted, `4` external/network/lock erro
 `--no-logs` omits raw scan logs from successful responses so agent context stays small.
 
 **Agents** can run `omarchy-pm guide` to print the full guide (installed at
-`~/.local/share/doc/omarchy-plugin-manager/AGENT_GUIDE.md`), and a shared skill at
-`~/.agents/skills/omarchy-pm/SKILL.md` (linked into Claude Code and Codex) summarizes
-the safe workflow and points back to the guide.
+`~/.local/share/doc/omarchy-plugin-manager/AGENT_GUIDE.md`). A shared skill payload is
+installed at `~/.local/share/omarchy-plugin-manager/skills/omarchy-pm/SKILL.md`; link or
+copy it into `~/.agents/skills/omarchy-pm` (and your agent's skill directory, such as
+`~/.claude/skills` or `~/.codex/skills`) to make it auto-discoverable. It summarizes the
+safe workflow and points back to the guide.
 
 The **complete command reference, exact JSON schemas, origin rules, disable/delete
 semantics, locking behavior, dry-run recipes, environment overrides and troubleshooting**
