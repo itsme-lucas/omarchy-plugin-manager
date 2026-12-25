@@ -31,11 +31,10 @@ omarchy-plugin-manager/
 ## Install as an Omarchy plugin
 
 Requires Omarchy 4.5 / 4.6+ with the Quickshell bar. The plugin itself has no extra
-runtime dependencies beyond Omarchy. Building the desktop app and CLI needs Qt 6.5+
-development packages (Core, Gui, Network, Qml, Quick, QuickControls2, Concurrent, Test),
-the Qt 6 SVG image format plugin (`qt6-svg`), CMake 3.21+, a C++17 compiler, and `tar`
-plus `xz` (or `7z`) for backups. No root access is required; everything installs into
-`~/.local` and `~/.cache`.
+runtime dependencies beyond Omarchy. On x86_64, first-run setup downloads the pinned
+GitHub release archive, verifies its SHA-256, and installs the desktop app and CLI into
+`~/.local`; no build tools or root access are needed. Backups need `tar` plus `xz` (or
+`7z`), which Omarchy already includes.
 
 ```bash
 omarchy plugin add https://github.com/itsme-lucas/omarchy-plugin-manager.git --enable
@@ -43,13 +42,19 @@ omarchy plugin add https://github.com/itsme-lucas/omarchy-plugin-manager.git --e
 
 1. Click the puzzle icon in the bar.
 2. Choose **Set up app** the first time. A floating terminal runs `bin/build-app`, which
-   configures, builds, and installs the desktop app (`omarchy-plugin-manager`), the CLI
-   (`omarchy-pm`), the `.desktop` entry, icon, and guide into `~/.local`. Reopen the panel
-   when it finishes.
+   downloads the pinned x86_64 release, verifies its SHA-256, and installs the desktop
+   app (`omarchy-plugin-manager`), the CLI (`omarchy-pm`), the `.desktop` entry, icon,
+   guide, and skill payload into `~/.local`. Reopen the panel when it finishes.
 3. Choose **Open Plugin Manager** (or right-click the bar icon) to open the desktop app.
    The panel also shows the current installed/enabled plugin counts.
 
-Manual build from a checkout (same result as the panel's setup):
+On other architectures, offline machines, or with `bin/build-app --source`, setup falls
+back to a local source build. That needs Qt 6.5+ development packages (Core, Gui,
+Network, Qml, Quick, QuickControls2, Concurrent, Test), the Qt 6 SVG image format plugin
+(`qt6-svg`), CMake 3.21+, and a C++17 compiler; everything still installs into `~/.local`
+and `~/.cache` with no root access.
+
+Manual build from a checkout (same result as `bin/build-app --source`):
 
 ```bash
 bin/build
@@ -73,8 +78,9 @@ To also remove the desktop app, CLI, launcher entry, icon, guide, and agent skil
 rm -f ~/.local/bin/omarchy-plugin-manager ~/.local/bin/omarchy-pm
 rm -f ~/.local/share/applications/omarchy-plugin-manager.desktop
 rm -f ~/.local/share/icons/hicolor/scalable/apps/omarchy-plugin-manager.svg
-rm -f ~/.local/share/doc/omarchy-plugin-manager/AGENT_GUIDE.md
+rm -rf ~/.local/share/doc/omarchy-plugin-manager
 rm -rf ~/.local/share/omarchy-plugin-manager
+rm -rf ~/.cache/omarchy-plugin-manager
 ```
 
 `~/.local/share/omarchy-plugin-manager/` holds the catalog cache, history, origin

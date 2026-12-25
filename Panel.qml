@@ -213,7 +213,7 @@ Panel {
           width: parent.width
           visible: !root.appInstalled
           textFormat: Text.PlainText
-          text: "Setup builds the app from this plugin's source into ~/.local in a terminal window. It needs CMake, a C++17 compiler and the Qt 6 development packages, takes about a minute, and needs no root access. Reopen this panel when it finishes."
+          text: "Setup downloads the pinned x86_64 release, verifies its SHA-256, and installs the app and CLI into ~/.local in a terminal window. No build tools or root access are needed. Reopen this panel when it finishes."
           color: root.barForeground
           opacity: 0.66
           font.family: root.contentFontFamily

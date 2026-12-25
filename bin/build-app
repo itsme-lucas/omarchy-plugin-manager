@@ -1,32 +1,102 @@
 #!/bin/bash
-# Build and install Omarchy Plugin Manager (desktop app + omarchy-pm CLI) for
-# the current user. Run from the plugin folder after adding it to Omarchy; it
-# needs no root access and installs only into ~/.local (or $PREFIX).
+# Install Omarchy Plugin Manager (desktop app + omarchy-pm CLI) for the current
+# user. Run from the plugin folder after adding it to Omarchy; it needs no root
+# access and installs only into ~/.local (or $PREFIX).
+#
+# On x86_64 it downloads the pinned GitHub release archive, verifies its
+# SHA-256, and installs it. Other architectures, --source, or a failed download
+# fall back to building from this repository's own source (which needs CMake, a
+# C++17 compiler, the Qt 6 development packages, and qt6-svg).
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-build_dir="${XDG_CACHE_HOME:-$HOME/.cache}/omarchy-plugin-manager/build"
 prefix="${PREFIX:-$HOME/.local}"
+cache_root="${XDG_CACHE_HOME:-$HOME/.cache}/omarchy-plugin-manager"
+version="1.0.0"
+asset="omarchy-plugin-manager-${version}-x86_64.tar.gz"
+release_url="https://github.com/itsme-lucas/omarchy-plugin-manager/releases/download/v${version}/${asset}"
+release_sha256="1818fada8557a87cf275fc9317f78c04c93737fb79225751a776f67b8fac696a"
 
 say() { printf '\n==> %s\n' "$*"; }
 die() { printf 'build-app: %s\n' "$*" >&2; exit 1; }
 
-for tool in cmake c++; do
-  command -v "$tool" >/dev/null 2>&1 \
-    || die "missing '$tool'; install CMake, a C++17 compiler, the Qt 6 development packages, and qt6-svg, then re-run"
-done
+install_release() {
+  local tool
+  for tool in curl sha256sum tar; do
+    command -v "$tool" >/dev/null 2>&1 || return 1
+  done
 
-say "Configuring Omarchy Plugin Manager"
-cmake -S "$repo" -B "$build_dir" -DCMAKE_BUILD_TYPE=Release
+  mkdir -p "$cache_root"
+  local archive="$cache_root/$asset"
+  local partial="$archive.part"
 
-say "Building"
-cmake --build "$build_dir" -j"$(nproc 2>/dev/null || echo 2)"
+  say "Downloading Omarchy Plugin Manager ${version} (x86_64)"
+  if ! curl -fsSL --proto '=https' --tlsv1.2 -o "$partial" "$release_url"; then
+    rm -f "$partial"
+    return 1
+  fi
 
-say "Installing to $prefix"
-cmake --install "$build_dir" --prefix "$prefix"
+  local actual
+  actual="$(sha256sum "$partial" | awk '{print $1}')"
+  if [ "$actual" != "$release_sha256" ]; then
+    rm -f "$partial"
+    printf 'build-app: release checksum mismatch (got %s); refusing the download\n' "$actual" >&2
+    return 1
+  fi
+  mv -f "$partial" "$archive"
 
-[ -x "$prefix/bin/omarchy-plugin-manager" ] \
-  || die "the build finished but $prefix/bin/omarchy-plugin-manager is missing"
+  local staging
+  staging="$(mktemp -d "$cache_root/extract.XXXXXX")"
+  if ! tar -xzf "$archive" -C "$staging"; then
+    rm -rf "$staging"
+    return 1
+  fi
 
-say "Installed $prefix/bin/omarchy-plugin-manager and $prefix/bin/omarchy-pm"
-say "Reopen the bar panel and choose Open Plugin Manager."
+  local root="$staging/omarchy-plugin-manager-${version}-x86_64"
+  if [ ! -x "$root/bin/omarchy-plugin-manager" ] || [ ! -x "$root/bin/omarchy-pm" ]; then
+    rm -rf "$staging"
+    die "release archive is missing the app or CLI binary"
+  fi
+
+  say "Installing to $prefix"
+  mkdir -p "$prefix/bin" "$prefix/share"
+  install -m 755 "$root/bin/omarchy-plugin-manager" "$prefix/bin/omarchy-plugin-manager"
+  install -m 755 "$root/bin/omarchy-pm" "$prefix/bin/omarchy-pm"
+  cp -R "$root/share/." "$prefix/share/"
+  rm -rf "$staging"
+
+  say "Installed $prefix/bin/omarchy-plugin-manager and $prefix/bin/omarchy-pm"
+  say "Reopen the bar panel and choose Open Plugin Manager."
+}
+
+source_install() {
+  local build_dir="$cache_root/build"
+  local tool
+  for tool in cmake c++; do
+    command -v "$tool" >/dev/null 2>&1 \
+      || die "missing '$tool'; the release download failed and a source build needs CMake, a C++17 compiler, the Qt 6 development packages, and qt6-svg"
+  done
+
+  say "Configuring Omarchy Plugin Manager from source"
+  cmake -S "$repo" -B "$build_dir" -DCMAKE_BUILD_TYPE=Release
+
+  say "Building"
+  cmake --build "$build_dir" -j"$(nproc 2>/dev/null || echo 2)"
+
+  say "Installing to $prefix"
+  cmake --install "$build_dir" --prefix "$prefix"
+
+  [ -x "$prefix/bin/omarchy-plugin-manager" ] \
+    || die "the build finished but $prefix/bin/omarchy-plugin-manager is missing"
+
+  say "Installed $prefix/bin/omarchy-plugin-manager and $prefix/bin/omarchy-pm"
+  say "Reopen the bar panel and choose Open Plugin Manager."
+}
+
+if [ "${1:-}" != "--source" ] && [ "$(uname -m)" = "x86_64" ]; then
+  if install_release; then
+    exit 0
+  fi
+  say "Release install was not possible; trying a local source build"
+fi
+source_install
