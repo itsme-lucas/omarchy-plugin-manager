@@ -13,7 +13,7 @@ die() { printf 'build-app: %s\n' "$*" >&2; exit 1; }
 
 for tool in cmake c++; do
   command -v "$tool" >/dev/null 2>&1 \
-    || die "missing '$tool'; install CMake, a C++17 compiler, and the Qt 6 development packages, then re-run"
+    || die "missing '$tool'; install CMake, a C++17 compiler, the Qt 6 development packages, and qt6-svg, then re-run"
 done
 
 say "Configuring Omarchy Plugin Manager"

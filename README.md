@@ -33,8 +33,9 @@ omarchy-plugin-manager/
 Requires Omarchy 4.5 / 4.6+ with the Quickshell bar. The plugin itself has no extra
 runtime dependencies beyond Omarchy. Building the desktop app and CLI needs Qt 6.5+
 development packages (Core, Gui, Network, Qml, Quick, QuickControls2, Concurrent, Test),
-CMake 3.21+, a C++17 compiler, and `tar` plus `xz` (or `7z`) for backups. No root access
-is required; everything installs into `~/.local` and `~/.cache`.
+the Qt 6 SVG image format plugin (`qt6-svg`), CMake 3.21+, a C++17 compiler, and `tar`
+plus `xz` (or `7z`) for backups. No root access is required; everything installs into
+`~/.local` and `~/.cache`.
 
 ```bash
 omarchy plugin add https://github.com/itsme-lucas/omarchy-plugin-manager.git --enable
@@ -109,8 +110,8 @@ stop resolving once it is removed.
 ## Build and test
 
 Dependencies: Qt 6.5+ development packages (Core, Gui, Network, Qml, Quick,
-QuickControls2, Concurrent, Test), CMake 3.21+, a C++17 compiler, Python 3 (CLI
-integration tests), `tar`, `xz` and/or `7z`.
+QuickControls2, Concurrent, Test), the Qt 6 SVG image format plugin (`qt6-svg`), CMake
+3.21+, a C++17 compiler, Python 3 (CLI integration tests), `tar`, `xz` and/or `7z`.
 
 ```bash
 cd ~/Projects/omarchy-plugin-manager
