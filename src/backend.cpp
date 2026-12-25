@@ -17,7 +17,7 @@ QString boolText(const QVariant &value)
     return value.toBool() ? QStringLiteral("yes") : QStringLiteral("no");
 }
 
-QString truncateForDisplay(const QString &text, int maxLength = 6000)
+QString truncateForDisplay(const QString &text, int maxLength = 2400)
 {
     if (text.size() <= maxLength)
         return text;
@@ -71,9 +71,23 @@ QString logTextFor(const QVariantList &logs, const QStringList &warnings, const 
         }
         lines << QStringLiteral("  exit: %1")
                      .arg(log.value(QStringLiteral("exitCode"), -1).toInt());
+        const QString step = log.value(QStringLiteral("step")).toString();
+        const int exitCode = log.value(QStringLiteral("exitCode"), -1).toInt();
+        const bool readOnlyScan = step == QLatin1String("list_plugins")
+                                  || step == QLatin1String("catalog_lookup")
+                                  || step == QLatin1String("shell_plugins")
+                                  || step == QLatin1String("omarchy_catalog");
         const QString stdoutText = log.value(QStringLiteral("stdout")).toString().trimmed();
-        if (!stdoutText.isEmpty())
-            lines << QStringLiteral("  stdout: %1").arg(truncateForDisplay(stdoutText));
+        if (!stdoutText.isEmpty()) {
+            // Keep the panel readable: a successful scan dumps thousands of
+            // lines of discovery JSON. The full stdout stays in the action
+            // logs and in the CLI's JSON envelope.
+            if (readOnlyScan && exitCode == 0)
+                lines << QStringLiteral("  stdout: [%1 characters of discovery JSON omitted here]")
+                             .arg(stdoutText.size());
+            else
+                lines << QStringLiteral("  stdout: %1").arg(truncateForDisplay(stdoutText));
+        }
         const QString stderrText = log.value(QStringLiteral("stderr")).toString().trimmed();
         if (!stderrText.isEmpty())
             lines << QStringLiteral("  stderr: %1").arg(truncateForDisplay(stderrText));
