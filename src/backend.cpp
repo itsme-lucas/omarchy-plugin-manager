@@ -74,9 +74,9 @@ QString logTextFor(const QVariantList &logs, const QStringList &warnings, const 
         const QString step = log.value(QStringLiteral("step")).toString();
         const int exitCode = log.value(QStringLiteral("exitCode"), -1).toInt();
         const bool readOnlyScan = step == QLatin1String("list_plugins")
+                                  || step == QLatin1String("plugin_catalog")
                                   || step == QLatin1String("catalog_lookup")
-                                  || step == QLatin1String("shell_plugins")
-                                  || step == QLatin1String("omarchy_catalog");
+                                  || step == QLatin1String("shell_plugins");
         const QString stdoutText = log.value(QStringLiteral("stdout")).toString().trimmed();
         if (!stdoutText.isEmpty()) {
             // Keep the panel readable: a successful scan dumps thousands of
