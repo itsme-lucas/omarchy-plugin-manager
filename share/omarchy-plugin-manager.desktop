@@ -5,6 +5,6 @@ Comment=Manage Omarchy shell plugins, origins, backups and history
 Exec=omarchy-plugin-manager
 Icon=omarchy-plugin-manager
 Terminal=false
-Categories=Utility;System;
+Categories=Utility;
 StartupNotify=true
 StartupWMClass=omarchy-plugin-manager
