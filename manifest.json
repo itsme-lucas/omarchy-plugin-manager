@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.itsme-lucas.omarchy-plugin-manager",
+  "name": "Omarchy Plugin Manager",
+  "version": "1.0.0",
+  "author": "Lucas",
+  "license": "MIT",
+  "description": "Browse, enable, disable, back up and remove official and custom Omarchy shell plugins from a native desktop app and agent-friendly CLI, launched from the bar.",
+  "repository": "https://github.com/itsme-lucas/omarchy-plugin-manager",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Plugin Manager",
+    "description": "Open Omarchy Plugin Manager and see installed/enabled plugin counts.",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

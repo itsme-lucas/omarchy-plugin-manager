@@ -1,22 +1,86 @@
 # Omarchy Plugin Manager
 
-A standalone native desktop app and agent-friendly CLI (`omarchy-pm`) for managing
-Omarchy shell plugins: installed and not-yet-installed plugins from the official
-[plugins.omarchy.org](https://plugins.omarchy.org/) catalog, plus your own custom/local
-plugins.
+A standalone native desktop app, agent-friendly CLI (`omarchy-pm`), and Omarchy
+bar-widget plugin for managing Omarchy shell plugins: installed and not-yet-installed
+plugins from the official [plugins.omarchy.org](https://plugins.omarchy.org/) catalog,
+plus your own custom/local plugins.
 
-The GUI is native Qt Quick/C++ (not a TUI, browser tab, or panel) and opens as its own
-window/process from the app launcher. The GUI and CLI share the same C++ core library,
-state store, history log, origin detection, lockfile, and backup gate.
+The GUI is a standalone native Qt Quick/C++ window (not a TUI or browser tab) that opens
+from the app launcher. The repository root is also a valid Omarchy 4.5/4.6+ bar-widget
+plugin (`io.github.itsme-lucas.omarchy-plugin-manager`): its puzzle icon opens a panel that
+launches the desktop app, shows live installed/enabled plugin counts, and offers to build
+and install the app from this repository when it is missing. The GUI, CLI, and plugin all
+share the same core library, state store, history log, origin detection, lockfile, and
+backup gate.
 
 ```text
-~/Projects/omarchy-plugin-manager
+omarchy-plugin-manager/
+├── manifest.json             Omarchy plugin manifest (bar-widget)
+├── BarWidget.qml             bar icon entry point
+├── Panel.qml                 popup: launch app, plugin counts, first-run setup
+├── preview.png               marketplace preview image
 ├── src/                      C++ core, Qt Quick UI, and omarchy-pm CLI frontend
 ├── tests/                    core, GUI and black-box CLI tests
-├── share/                    .desktop entry and pastel geometric SVG icon
+├── share/                    .desktop entry, SVG icon, shared agent skill
 ├── AGENT_GUIDE.md            complete agent/CLI reference and schemas
-└── bin/build, bin/test       build/test helpers
+├── bin/build, bin/test       build/test helpers
+├── bin/build-app             user-level build + install used by the plugin panel
+└── CMakeLists.txt
 ```
+
+## Install as an Omarchy plugin
+
+Requires Omarchy 4.5 / 4.6+ with the Quickshell bar. The plugin itself has no extra
+runtime dependencies beyond Omarchy. Building the desktop app and CLI needs Qt 6.5+
+development packages (Core, Gui, Network, Qml, Quick, QuickControls2, Concurrent, Test),
+CMake 3.21+, a C++17 compiler, and `tar` plus `xz` (or `7z`) for backups. No root access
+is required; everything installs into `~/.local` and `~/.cache`.
+
+```bash
+omarchy plugin add https://github.com/itsme-lucas/omarchy-plugin-manager.git --enable
+```
+
+1. Click the puzzle icon in the bar.
+2. Choose **Set up app** the first time. A floating terminal runs `bin/build-app`, which
+   configures, builds, and installs the desktop app (`omarchy-plugin-manager`), the CLI
+   (`omarchy-pm`), the `.desktop` entry, icon, and guide into `~/.local`. Reopen the panel
+   when it finishes.
+3. Choose **Open Plugin Manager** (or right-click the bar icon) to open the desktop app.
+   The panel also shows the current installed/enabled plugin counts.
+
+Manual build from a checkout (same result as the panel's setup):
+
+```bash
+bin/build
+bin/test
+cmake --install build --prefix ~/.local
+```
+
+Then launch **Omarchy Plugin Manager** from the app launcher (`Super + Space`) or run
+`omarchy-plugin-manager`; the CLI is available as `omarchy-pm` (on Omarchy's default PATH,
+`~/.local/bin`).
+
+### Remove
+
+```bash
+omarchy plugin remove io.github.itsme-lucas.omarchy-plugin-manager
+```
+
+To also remove the desktop app, CLI, launcher entry, icon, guide, and agent skill payload:
+
+```bash
+rm -f ~/.local/bin/omarchy-plugin-manager ~/.local/bin/omarchy-pm
+rm -f ~/.local/share/applications/omarchy-plugin-manager.desktop
+rm -f ~/.local/share/icons/hicolor/scalable/apps/omarchy-plugin-manager.svg
+rm -f ~/.local/share/doc/omarchy-plugin-manager/AGENT_GUIDE.md
+rm -rf ~/.local/share/omarchy-plugin-manager
+```
+
+`~/.local/share/omarchy-plugin-manager/` holds the catalog cache, history, origin
+overrides, lockfile, backups, and installed skill copy. Backups are deleted too, so copy
+any archive you want to keep from its `backups/` folder first. The shared skill symlinks
+in `~/.agents/skills`, `~/.claude/skills`, and `~/.codex/skills` point at that folder and
+stop resolving once it is removed.
 
 ## Features
 
@@ -44,8 +108,8 @@ state store, history log, origin detection, lockfile, and backup gate.
 
 ## Build and test
 
-Dependencies are already present on Omarchy: Qt 6.5+ (Core, Gui, Qml, Quick,
-QuickControls2, Concurrent, Network, Test), CMake, a C++17 compiler, Python 3 (CLI
+Dependencies: Qt 6.5+ development packages (Core, Gui, Network, Qml, Quick,
+QuickControls2, Concurrent, Test), CMake 3.21+, a C++17 compiler, Python 3 (CLI
 integration tests), `tar`, `xz` and/or `7z`.
 
 ```bash
@@ -59,7 +123,14 @@ bin/test
 `omarchy`/`omarchy-shell` binaries and a local catalog server; they never touch your real
 plugins or shell.
 
-Install for your user (binary, CLI, `.desktop`, icon):
+Plugin checks (same rules as the marketplace):
+
+```bash
+omarchy plugin validate .
+qmllint -I "$OMARCHY_PATH/shell" BarWidget.qml Panel.qml
+```
+
+Install for your user (binary, CLI, `.desktop`, icon, guide, skill payload):
 
 ```bash
 cmake --install build --prefix ~/.local

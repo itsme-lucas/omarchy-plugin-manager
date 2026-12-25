@@ -1,0 +1,32 @@
+#!/bin/bash
+# Build and install Omarchy Plugin Manager (desktop app + omarchy-pm CLI) for
+# the current user. Run from the plugin folder after adding it to Omarchy; it
+# needs no root access and installs only into ~/.local (or $PREFIX).
+set -euo pipefail
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+build_dir="${XDG_CACHE_HOME:-$HOME/.cache}/omarchy-plugin-manager/build"
+prefix="${PREFIX:-$HOME/.local}"
+
+say() { printf '\n==> %s\n' "$*"; }
+die() { printf 'build-app: %s\n' "$*" >&2; exit 1; }
+
+for tool in cmake c++; do
+  command -v "$tool" >/dev/null 2>&1 \
+    || die "missing '$tool'; install CMake, a C++17 compiler, and the Qt 6 development packages, then re-run"
+done
+
+say "Configuring Omarchy Plugin Manager"
+cmake -S "$repo" -B "$build_dir" -DCMAKE_BUILD_TYPE=Release
+
+say "Building"
+cmake --build "$build_dir" -j"$(nproc 2>/dev/null || echo 2)"
+
+say "Installing to $prefix"
+cmake --install "$build_dir" --prefix "$prefix"
+
+[ -x "$prefix/bin/omarchy-plugin-manager" ] \
+  || die "the build finished but $prefix/bin/omarchy-plugin-manager is missing"
+
+say "Installed $prefix/bin/omarchy-plugin-manager and $prefix/bin/omarchy-pm"
+say "Reopen the bar panel and choose Open Plugin Manager."
