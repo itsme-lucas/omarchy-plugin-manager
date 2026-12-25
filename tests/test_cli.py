@@ -456,6 +456,42 @@ class CliTest(unittest.TestCase):
         doc = self.run_json("origin", "set", "acme.weather", "bogus", "--json", expect=2)
         self.assertEqual(doc["error"]["code"], "invalid_arguments")
 
+    def test_guide_command_and_env_override(self):
+        doc = self.run_json("guide", "--json")
+        self.assertIn("content", doc["data"])
+        self.assertIn("Safety rules", doc["data"]["content"])
+        self.assertTrue(Path(doc["data"]["path"]).is_file())
+
+        custom = self.root / "custom-guide.md"
+        custom.write_text("# Custom guide\n")
+        doc = self.run_json("guide", "--json", extra_env={"OMARCHY_PM_GUIDE": str(custom)})
+        self.assertEqual(Path(doc["data"]["path"]).resolve(), custom.resolve())
+        self.assertEqual(doc["data"]["content"], "# Custom guide\n")
+
+        doc = self.run_json("guide", "--json", expect=4,
+                            extra_env={"OMARCHY_PM_GUIDE": str(self.root / "missing.md")})
+        self.assertEqual(doc["error"]["code"], "guide_not_found")
+
+        doc = self.run_json("guide", "--dry-run", "--json", expect=2)
+        self.assertEqual(doc["error"]["code"], "invalid_option")
+
+    def test_no_logs_omits_logs_from_success_only(self):
+        doc = self.run_json("status", "acme.weather", "--json")
+        self.assertIn("logs", doc["data"])
+        self.assertTrue(doc["data"]["logs"])
+
+        doc = self.run_json("status", "acme.weather", "--no-logs", "--json")
+        self.assertNotIn("logs", doc["data"])
+        self.assertEqual(doc["data"]["id"], "acme.weather")
+
+        doc = self.run_json("catalog", "list", "--no-logs", "--json")
+        self.assertNotIn("logs", doc["data"])
+        self.assertIn("items", doc["data"])
+
+        # Errors keep their diagnostics even with --no-logs.
+        doc = self.run_json("status", "does.not.exist", "--no-logs", "--json", expect=2)
+        self.assertEqual(doc["error"]["code"], "plugin_not_found")
+
     def test_json_envelope_is_default_for_piped_output(self):
         proc = self.run_cli("catalog", "list")
         self.assertEqual(proc.returncode, 0, proc.stderr)

@@ -104,6 +104,12 @@ omarchy-pm backup restore com.example.custom-20261221T170126Z.tar.xz --yes --jso
 JSON is the default when stdout is not a TTY, so agents always get
 `{ok, data, error, warnings}`. Exit codes: `0` success/dry-run, `2` invalid/missing/
 confirmation required, `3` backup failed/aborted, `4` external/network/lock error.
+`--no-logs` omits raw scan logs from successful responses so agent context stays small.
+
+**Agents** can run `omarchy-pm guide` to print the full guide (installed at
+`~/.local/share/doc/omarchy-plugin-manager/AGENT_GUIDE.md`), and a shared skill at
+`~/.agents/skills/omarchy-pm/SKILL.md` (linked into Claude Code and Codex) summarizes
+the safe workflow and points back to the guide.
 
 The **complete command reference, exact JSON schemas, origin rules, disable/delete
 semantics, locking behavior, dry-run recipes, environment overrides and troubleshooting**

@@ -93,6 +93,17 @@ Source data used for merging:
 - In a TTY without `--json`, output is a compact human table/text; errors go to stderr.
 - `--help` / `-h` and `--version` / `-V` print text and exit 0. `--json --version` returns a
   JSON envelope with `{name, version}`.
+- `--no-logs` removes `data.logs` from successful responses (errors still include
+  `error.details.logs`). Use it for compact agent context: `status <id> --no-logs --json`
+  drops from ~59 KB to ~3 KB because read-only scans (`omarchy plugin list`,
+  `omarchy plugin catalog`) are no longer echoed.
+- `omarchy-pm guide` prints this file; `omarchy-pm guide --json` returns
+  `{path, content}`. The guide is installed at
+  `~/.local/share/doc/omarchy-plugin-manager/AGENT_GUIDE.md` and can be overridden with
+  `OMARCHY_PM_GUIDE`.
+- **Shared agent skill:** `~/.agents/skills/omarchy-pm/SKILL.md` (linked into the Claude Code
+  and Codex skill directories) gives agents a short operating checklist and points to
+  `omarchy-pm guide` for the full reference.
 
 ### 3.1 Envelope (always has all four keys)
 
@@ -174,12 +185,14 @@ could not start. `step` names include `list_plugins`, `catalog_lookup`, `install
 All commands accept `--json`; it may appear in any position. Flags shown with `<value>` can
 also be written `--flag=value`.
 
-### 4.1 Version and help
+### 4.1 Version, help and guide
 
 ```bash
 omarchy-pm --version
 omarchy-pm --help
 omarchy-pm --json --version
+omarchy-pm guide
+omarchy-pm guide --json
 ```
 
 ### 4.2 `catalog list`
@@ -724,6 +737,7 @@ Useful for testing, sandboxing, or non-default installs:
 | `OMARCHY_PM_LOCK_TIMEOUT_MS` | `15000` | Lock acquisition timeout (ms) |
 | `OMARCHY_PM_CATALOG_TTL_SEC` | `600` | Catalog cache freshness window (seconds) |
 | `OMARCHY_PM_NETWORK_TIMEOUT_MS` | `30000` | Catalog network timeout (ms) |
+| `OMARCHY_PM_GUIDE` | auto-detected | Path to the guide printed by `omarchy-pm guide` |
 
 The desktop app and CLI read the same variables (set them in the environment that launches
 each process).
@@ -750,6 +764,7 @@ each process).
 | `external_tool_unavailable` (exit 4) | `tar`, `xz`, or `7z` missing/unstartable during restore/inspect. Install the relevant package or restore on a machine that has it. |
 | QML/UI error or blank panel | Launch from a terminal to see stderr/QML warnings, check the in-app log panel, and run `bin/test` offscreen. |
 | Catalog list is large | Default `--limit` is `0` (all). Use `--search`, `--origin`, `--state`, `--limit N`, `--offset N` to narrow results. |
+| JSON output is large | `status` and `catalog list` include raw scan logs in `data.logs`. Add `--no-logs` to omit them (error diagnostics are kept). |
 
 ---
 

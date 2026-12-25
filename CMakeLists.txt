@@ -46,7 +46,8 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/cli_main.cpp OR EXISTS ${CMAKE_CURRENT
   add_executable(omarchy-pm ${OPM_CLI_SOURCES})
   target_link_libraries(omarchy-pm PRIVATE omarchy-pm-core)
   target_compile_options(omarchy-pm PRIVATE -Wall -Wextra)
-  target_compile_definitions(omarchy-pm PRIVATE OMARCHY_PM_VERSION="${PROJECT_VERSION}")
+  target_compile_definitions(omarchy-pm PRIVATE OMARCHY_PM_VERSION="${PROJECT_VERSION}"
+                                                 OMARCHY_PM_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
 
 # ---------------------------------------------------------------------------
@@ -106,4 +107,7 @@ if(TARGET omarchy-pm)
 endif()
 install(FILES share/omarchy-plugin-manager.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES share/omarchy-plugin-manager.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+install(FILES AGENT_GUIDE.md DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/omarchy-plugin-manager)
+install(FILES share/skills/omarchy-pm/SKILL.md
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/omarchy-plugin-manager/skills/omarchy-pm)
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/omarchy-plugin-manager)

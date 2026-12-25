@@ -3,6 +3,9 @@
 #include "engine.h"
 
 #include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -44,10 +47,13 @@ Usage:
   omarchy-pm history list [--limit N] [--json]
   omarchy-pm backup create <plugin> [--dry-run] [--json]
   omarchy-pm backup restore <archive> [--enable] [--dry-run] [--yes] [--json]
+  omarchy-pm guide [--json]
 
 Global options:
   --json       Print one structured JSON envelope: {ok, data, error, warnings}.
                This is also the default when stdout is not a terminal.
+  --no-logs    Omit data.logs from successful output (error logs are kept).
+               Keeps JSON small for agents that only need state.
   --dry-run    Preview the plan. Never changes plugins, history, origin
                overrides, locks or backups.
   --yes, -y    Explicitly confirm a mutating action (required in non-interactive
@@ -55,6 +61,10 @@ Global options:
   -h, --help   Show this help.
   -V, --version
                Show the version.
+
+Agent guide:
+  Run 'omarchy-pm guide' for the full agent guide (safety rules, JSON schemas,
+  exit codes, copy-pasteable workflows), or read AGENT_GUIDE.md in the repo.
 
 Exit codes:
   0  success (including idempotent no-op and dry-run)
@@ -66,6 +76,7 @@ Exit codes:
 struct Options {
     bool jsonMode = false;
     bool explicitJson = false;
+    bool noLogs = false;
     bool dryRun = false;
     bool yes = false;
     bool refresh = false;
@@ -95,7 +106,27 @@ enum class Verb {
     HistoryList,
     BackupCreate,
     BackupRestore,
+    Guide,
 };
+
+QStringList guideCandidates()
+{
+    const QByteArray override = qgetenv("OMARCHY_PM_GUIDE");
+    if (!override.isEmpty())
+        return {QString::fromLocal8Bit(override)};
+    QStringList paths;
+    const QString appDir = QCoreApplication::applicationDirPath();
+    paths << appDir + "/../share/doc/omarchy-plugin-manager/AGENT_GUIDE.md"
+          << appDir + "/../share/omarchy-plugin-manager/AGENT_GUIDE.md"
+          << QDir::homePath() + "/.local/share/doc/omarchy-plugin-manager/AGENT_GUIDE.md"
+          << QStringLiteral("/usr/share/doc/omarchy-plugin-manager/AGENT_GUIDE.md");
+#ifdef OMARCHY_PM_SOURCE_DIR
+    paths << QStringLiteral(OMARCHY_PM_SOURCE_DIR "/AGENT_GUIDE.md");
+#endif
+    paths << QDir::currentPath() + "/AGENT_GUIDE.md";
+    paths.removeDuplicates();
+    return paths;
+}
 
 bool isTty(int fd)
 {
@@ -420,29 +451,32 @@ QString renderHuman(const Verb verb, const QVariantMap &data)
 
 int emitResult(const Verb verb, const ActionResult &result, const Options &options)
 {
+    ActionResult visible = result;
+    if (options.noLogs && visible.ok)
+        visible.data.remove(QStringLiteral("logs"));
     if (options.jsonMode) {
-        printEnvelope(result);
-        return result.exitCode;
+        printEnvelope(visible);
+        return visible.exitCode;
     }
     if (!options.jsonMode) {
-        for (const QString &warning : result.warnings)
+        for (const QString &warning : visible.warnings)
             writeErr(QStringLiteral("warning: %1\n").arg(warning));
     }
-    if (result.ok) {
-        writeOut(renderHuman(verb, result.data));
-        return result.exitCode;
+    if (visible.ok) {
+        writeOut(renderHuman(verb, visible.data));
+        return visible.exitCode;
     }
-    writeErr(QStringLiteral("omarchy-pm: %1\n").arg(result.error.message));
-    if (!result.error.code.isEmpty())
-        writeErr(QStringLiteral("error code: %1\n").arg(result.error.code));
-    const QVariantMap details = result.error.details.toVariantMap();
+    writeErr(QStringLiteral("omarchy-pm: %1\n").arg(visible.error.message));
+    if (!visible.error.code.isEmpty())
+        writeErr(QStringLiteral("error code: %1\n").arg(visible.error.code));
+    const QVariantMap details = visible.error.details.toVariantMap();
     const QStringList lines = planLines(details);
     for (const QString &line : lines)
         writeErr(QStringLiteral("  %1\n").arg(line));
     const QString logs = renderLogs(details);
     if (!logs.isEmpty())
         writeErr(logs);
-    return result.exitCode;
+    return visible.exitCode;
 }
 
 bool parseNonNegativeInt(const QString &raw, int *out)
@@ -479,6 +513,8 @@ bool parseOptions(const QStringList &args, Options *options, QString *errorCode,
         if (arg == "--json") {
             options->explicitJson = true;
             options->jsonMode = true;
+        } else if (arg == "--no-logs") {
+            options->noLogs = true;
         } else if (arg == "--dry-run") {
             options->dryRun = true;
         } else if (arg == "--yes" || arg == "-y") {
@@ -606,6 +642,11 @@ Verb resolveVerb(const QStringList &p, QString *errorCode, QString *errorMessage
             return fail(QStringLiteral("usage: omarchy-pm history list [--limit N] [--json]"));
         *specific = QStringLiteral("history list");
         return Verb::HistoryList;
+    }
+    if (first == "guide") {
+        if (p.size() != 1)
+            return fail(QStringLiteral("usage: omarchy-pm guide [--json]"));
+        return Verb::Guide;
     }
     if (first == "backup") {
         if (p.size() == 3 && p.at(1) == "create") {
@@ -746,6 +787,12 @@ int Cli::run(int argc, char **argv)
         return reject(QStringLiteral("--offset"));
     if (options.limitSet && verb != Verb::CatalogList && verb != Verb::HistoryList)
         return reject(QStringLiteral("--limit"));
+    if (verb == Verb::Guide
+        && (options.dryRun || options.yes || options.refresh || options.enableAfter || options.searchSet
+            || options.originSet || options.stateSet || options.limitSet || options.offsetSet)) {
+        return emitCliError(options, QStringLiteral("invalid_option"),
+                            QStringLiteral("guide only accepts --json and --no-logs"), ExitUsage);
+    }
 
     Engine engine;
 
@@ -808,6 +855,39 @@ int Cli::run(int argc, char **argv)
         if (options.dryRun && result.ok)
             result.data.insert("dryRun", true);
         return emitResult(verb, result, options);
+    }
+    case Verb::Guide: {
+        const QStringList candidates = guideCandidates();
+        QString found;
+        for (const QString &candidate : candidates) {
+            const QFileInfo info(candidate);
+            if (info.exists() && info.isFile()) {
+                found = info.canonicalFilePath();
+                if (found.isEmpty())
+                    found = info.absoluteFilePath();
+                break;
+            }
+        }
+        if (found.isEmpty()) {
+            return emitCliError(options, QStringLiteral("guide_not_found"),
+                                QStringLiteral("AGENT_GUIDE.md was not found; set OMARCHY_PM_GUIDE or reinstall the CLI"),
+                                ExitExternal, {{"searched", candidates}});
+        }
+        QFile file(found);
+        if (!file.open(QIODevice::ReadOnly)) {
+            return emitCliError(options, QStringLiteral("io_error"),
+                                QStringLiteral("cannot read AGENT_GUIDE.md at %1: %2").arg(found, file.errorString()),
+                                ExitExternal, {{"path", found}});
+        }
+        const QString content = QString::fromUtf8(file.readAll());
+        if (options.jsonMode) {
+            ActionResult result = ActionResult::success({{"path", found}, {"content", content}});
+            return emitResult(Verb::Guide, result, options);
+        }
+        writeOut(content);
+        if (!content.endsWith('\n'))
+            writeOut(QStringLiteral("\n"));
+        return ExitOk;
     }
     case Verb::None:
         break;
