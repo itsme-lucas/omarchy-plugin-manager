@@ -22,7 +22,7 @@ Rectangle {
         if (tone === "peach")
             return theme.peach
         if (tone === "accent")
-            return theme.accent
+            return theme.accentSoft
         return theme.surfaceAlt
     }
 

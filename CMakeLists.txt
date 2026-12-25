@@ -55,6 +55,7 @@ endif()
 set(OPM_GUI_SOURCES
   src/main.cpp
   src/backend.h src/backend.cpp
+  src/theme.h src/theme.cpp
   src/resources.qrc
 )
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/Main.qml)
@@ -78,7 +79,7 @@ if(BUILD_TESTING)
     set_tests_properties(core PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
   endif()
   if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_tests.cpp)
-    add_executable(opm-gui-tests tests/gui_tests.cpp src/backend.h src/backend.cpp src/resources.qrc)
+    add_executable(opm-gui-tests tests/gui_tests.cpp src/backend.h src/backend.cpp src/theme.h src/theme.cpp src/resources.qrc)
     target_include_directories(opm-gui-tests PRIVATE src)
     target_link_libraries(opm-gui-tests PRIVATE omarchy-pm-core Qt6::Gui Qt6::Qml Qt6::Quick
                           Qt6::QuickControls2 Qt6::Concurrent Qt6::Test Qt6::Network)

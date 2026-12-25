@@ -698,8 +698,12 @@ app launcher or `omarchy-plugin-manager`). It shares `omarchy-pm-core`, `history
   files kept); delete shows the backup archive path, backup format, exact deletion path and
   deletion command, and states that deletion is blocked if backup fails.
 - **Logs/errors panel:** shows stdout/stderr/exit codes from every external step.
-- Visual design is intentionally strict: fixed pastel palette with dark text, 1 px crisp
-  borders, zero rounded corners, no gradients, blur, glass or glow effects.
+- Visual design follows the active Omarchy theme live (colors from
+  `~/.local/state/omarchy/current/theme/colors.toml`, light/dark polarity from `mode` or
+  `light.mode`, with derived surfaces, borders, accents and readable status tints), while
+  keeping sharp geometry: 1 px crisp borders, zero rounded corners, no gradients, blur,
+  glass or glow effects. A built-in dark fallback palette is used when no Omarchy theme
+  file is present.
 
 Manual GUI/visual verification commands are in `README.md`.
 

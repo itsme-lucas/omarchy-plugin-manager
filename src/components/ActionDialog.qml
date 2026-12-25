@@ -242,7 +242,7 @@ Popup {
                         textFormat: TextEdit.PlainText
                         color: popup.theme.text
                         selectionColor: popup.theme.accent
-                        selectedTextColor: popup.theme.text
+                        selectedTextColor: popup.theme.accentForeground
                         font.family: "monospace"
                         font.pixelSize: 11
                     }

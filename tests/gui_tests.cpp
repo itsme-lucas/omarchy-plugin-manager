@@ -13,10 +13,12 @@
 #include <QQmlError>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
 
 #include "backend.h"
+#include "theme.h"
 
 class GuiTests : public QObject {
     Q_OBJECT
@@ -26,6 +28,9 @@ private slots:
     void loadsRealWindowWithoutWarnings();
     void filtersModelAndSwitchesViews();
     void shortcutOverlayOpens();
+    void themeParsesAliasesAndDetectsMode();
+    void themeFollowsLiveThemeSwitch();
+    void themeUpdatesQmlPalette();
 
 private:
     QTemporaryDir m_tmp;
@@ -181,6 +186,122 @@ void GuiTests::shortcutOverlayOpens()
     QTRY_VERIFY(overlay->property("visible").toBool());
     root->setProperty("helpOpen", false);
     QTRY_VERIFY(!overlay->property("visible").toBool());
+    QTest::qWait(100);
+    QStringList messages;
+    for (const QQmlError &error : warnings)
+        messages << error.toString();
+    QVERIFY2(messages.isEmpty(), qPrintable(messages.join('\n')));
+}
+
+void GuiTests::themeParsesAliasesAndDetectsMode()
+{
+    const QString dir = m_tmp.path() + "/alias-theme";
+    QVERIFY(QDir().mkpath(dir));
+    const QString path = dir + "/colors.toml";
+    QVERIFY(fixture::writeFile(path,
+        QByteArray("bg = \"#101010\"\nfg = \"#f0f0f0\"\naccent = \"#ffd60a\"\n"
+                   "color1 = \"#ff0000\"\ncolor2 = \"#00ff00\"\nmode = \"light\"\n")));
+    Theme::Palette parsed = Theme::readThemeColors(path);
+    QVERIFY(parsed.light);
+    QCOMPARE(parsed.colors.value("background"), QColor("#101010"));
+    QCOMPARE(parsed.colors.value("foreground"), QColor("#f0f0f0"));
+    QCOMPARE(parsed.colors.value("red"), QColor("#ff0000"));
+    QCOMPARE(parsed.colors.value("green"), QColor("#00ff00"));
+
+    // No mode key: a light.mode marker beside colors.toml marks a light theme.
+    QVERIFY(fixture::writeFile(path, QByteArray("background = \"#202020\"\nforeground = \"#e0e0e0\"\n")));
+    QVERIFY(!Theme::readThemeColors(path).light);
+    QVERIFY(fixture::writeFile(dir + "/light.mode", QByteArray()));
+    QVERIFY(Theme::readThemeColors(path).light);
+    QVERIFY(QFile::remove(dir + "/light.mode"));
+
+    // With neither marker, background brightness decides.
+    QVERIFY(fixture::writeFile(path, QByteArray("background = \"#f4f4f4\"\nforeground = \"#222222\"\n")));
+    QVERIFY(Theme::readThemeColors(path).light);
+
+    // Missing file falls back to the built-in dark palette.
+    Theme fallback(m_tmp.path() + "/does-not-exist");
+    QVERIFY(!fallback.light());
+    const QVariantMap p = fallback.palette();
+    QCOMPARE(p.size(), 15);
+    QCOMPARE(p.value("background").toString(), QStringLiteral("#0e0e10"));
+    QCOMPARE(p.value("accent").toString(), QStringLiteral("#ffd60a"));
+    QCOMPARE(p.value("accentForeground").toString(), QStringLiteral("#000000"));
+}
+
+void GuiTests::themeFollowsLiveThemeSwitch()
+{
+    const QString current = m_tmp.path() + "/omarchy-current";
+    QVERIFY(QDir().mkpath(current + "/theme"));
+    const QString colors = current + "/theme/colors.toml";
+    const QByteArray dark("mode = \"dark\"\naccent = \"#81a1c1\"\nbackground = \"#2e3440\"\n"
+                          "foreground = \"#d8dee9\"\nred = \"#bf616a\"\ngreen = \"#a3be8c\"\n"
+                          "yellow = \"#ebcb8b\"\ncyan = \"#88c0d0\"\nmagenta = \"#b48ead\"\n");
+    const QByteArray light("mode = \"light\"\naccent = \"#1e66f5\"\nbackground = \"#eff1f5\"\n"
+                           "foreground = \"#4c4f69\"\nred = \"#d20f39\"\ngreen = \"#40a02b\"\n"
+                           "yellow = \"#df8e1d\"\ncyan = \"#179299\"\nmagenta = \"#8839ef\"\n");
+    QVERIFY(fixture::writeFile(colors, dark));
+
+    Theme theme(current);
+    QVERIFY(!theme.light());
+    const QVariantMap darkPalette = theme.palette();
+    QCOMPARE(darkPalette.value("background").toString(), QStringLiteral("#2e3440"));
+    QCOMPARE(darkPalette.value("accentForeground").toString(), QStringLiteral("#000000"));
+    const QString darkSurface = darkPalette.value("surface").toString();
+    const QString darkBorder = darkPalette.value("border").toString();
+
+    QSignalSpy spy(&theme, &Theme::changed);
+    QVERIFY(fixture::writeFile(colors, light));
+    QTRY_VERIFY_WITH_TIMEOUT(theme.light(), 3000);
+    QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 3000);
+    const QVariantMap lightPalette = theme.palette();
+    QCOMPARE(lightPalette.value("background").toString(), QStringLiteral("#eff1f5"));
+    QCOMPARE(lightPalette.value("accent").toString(), QStringLiteral("#1e66f5"));
+    QCOMPARE(lightPalette.value("accentForeground").toString(), QStringLiteral("#ffffff"));
+    QCOMPARE(lightPalette.value("text").toString(), QStringLiteral("#4c4f69"));
+    QVERIFY(lightPalette.value("surface").toString() != darkSurface);
+    QVERIFY(lightPalette.value("border").toString() != darkBorder);
+    QVERIFY(lightPalette.value("textMuted").toString() != lightPalette.value("text").toString());
+
+    // Switching back to dark updates live again.
+    QVERIFY(fixture::writeFile(colors, dark));
+    QTRY_VERIFY_WITH_TIMEOUT(!theme.light(), 3000);
+    QTRY_COMPARE(theme.palette().value("background").toString(), QStringLiteral("#2e3440"));
+}
+
+void GuiTests::themeUpdatesQmlPalette()
+{
+    const QString current = m_tmp.path() + "/omarchy-qml-current";
+    QVERIFY(QDir().mkpath(current + "/theme"));
+    const QString colors = current + "/theme/colors.toml";
+    QVERIFY(fixture::writeFile(colors,
+        QByteArray("mode = \"dark\"\nbackground = \"#2e3440\"\nforeground = \"#d8dee9\"\n"
+                   "accent = \"#81a1c1\"\n")));
+
+    Theme theme(current);
+    Backend backend;
+    QQmlApplicationEngine engine;
+    QList<QQmlError> warnings;
+    connect(&engine, &QQmlApplicationEngine::warnings, this,
+            [&warnings](const QList<QQmlError> &errors) { warnings += errors; });
+    engine.setInitialProperties({{QStringLiteral("backend"), QVariant::fromValue(&backend)},
+                                 {QStringLiteral("appTheme"), QVariant::fromValue(&theme)}});
+    engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
+    QVERIFY2(!engine.rootObjects().isEmpty(), "Main.qml failed to load");
+    QObject *root = engine.rootObjects().constFirst();
+
+    QVariantMap shown = root->property("theme").toMap();
+    QCOMPARE(shown.value("background").toString(), QStringLiteral("#2e3440"));
+    QVERIFY(shown.contains(QStringLiteral("surface")));
+    QVERIFY(shown.contains(QStringLiteral("accentForeground")));
+
+    QVERIFY(fixture::writeFile(colors,
+        QByteArray("mode = \"light\"\nbackground = \"#eff1f5\"\nforeground = \"#4c4f69\"\n"
+                   "accent = \"#1e66f5\"\n")));
+    QTRY_COMPARE_WITH_TIMEOUT(root->property("theme").toMap().value("background").toString(),
+                              QStringLiteral("#eff1f5"), 3000);
+    QCOMPARE(root->property("theme").toMap().value("accentForeground").toString(),
+             QStringLiteral("#ffffff"));
     QTest::qWait(100);
     QStringList messages;
     for (const QQmlError &error : warnings)

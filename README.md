@@ -36,8 +36,11 @@ state store, history log, origin detection, lockfile, and backup gate.
 - Persistent **History** view/log shared by GUI and CLI, with backup archive paths and
   one-click re-enable/use-again.
 - Full action logs (stdout/stderr/exit code) and clear errors in the GUI and JSON CLI.
-- Strict pastel, sharp-cornered UI: 1 px borders, zero rounded corners, no gradients,
-  blur, glassmorphism, shadows, or glow.
+- Follows the active **Omarchy theme** live: colors are read from
+  `~/.local/state/omarchy/current/theme/colors.toml` (and `light.mode` / `mode`) and the
+  app switches between light and dark palettes when the system theme changes, with derived
+  surfaces, borders, accents and readable status tints. Sharp-cornered flat UI throughout:
+  1 px borders, zero rounded corners, no gradients, blur, glassmorphism, shadows, or glow.
 
 ## Build and test
 

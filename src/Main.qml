@@ -7,14 +7,19 @@ ApplicationWindow {
     id: root
 
     property var backend: null
-    readonly property var theme: ({
+    // Injected by main.cpp from the live Omarchy theme. The fallback keeps
+    // Main.qml loadable on its own (for tests/previews outside Omarchy).
+    property var appTheme: null
+    readonly property var fallbackTheme: ({
         background: "#F4EFE4",
         surface: "#FCFAF4",
         surfaceAlt: "#EAE3D4",
         border: "#C7BDA9",
         text: "#1E2430",
         textMuted: "#565E6E",
-        accent: "#CFE0CC",
+        accent: "#81A1C1",
+        accentForeground: "#101418",
+        accentSoft: "#DCE4EC",
         success: "#CDE5CE",
         warning: "#F3E3AE",
         danger: "#F2C9C4",
@@ -22,6 +27,7 @@ ApplicationWindow {
         lavender: "#E1D5EE",
         peach: "#F5D8C4"
     })
+    readonly property var theme: root.appTheme && root.appTheme.palette ? root.appTheme.palette : root.fallbackTheme
     readonly property var counts: root.backend ? root.backend.counts : ({})
     readonly property var selected: root.backend ? root.backend.selectedPlugin : ({})
     property int currentView: 0
@@ -342,7 +348,7 @@ ApplicationWindow {
                                         verticalAlignment: TextInput.AlignVCenter
                                         color: root.theme.text
                                         selectionColor: root.theme.accent
-                                        selectedTextColor: root.theme.text
+                                        selectedTextColor: root.theme.accentForeground
                                         font.pixelSize: 13
                                         clip: true
                                         selectByMouse: true
@@ -789,7 +795,7 @@ ApplicationWindow {
                                     textFormat: TextEdit.PlainText
                                     color: root.theme.text
                                     selectionColor: root.theme.accent
-                                    selectedTextColor: root.theme.text
+                                    selectedTextColor: root.theme.accentForeground
                                     font.family: "monospace"
                                     font.pixelSize: 11
                                 }

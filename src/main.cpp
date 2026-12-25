@@ -14,6 +14,7 @@
 #include <memory>
 
 #include "backend.h"
+#include "theme.h"
 
 int main(int argc, char *argv[])
 {
@@ -34,9 +35,13 @@ int main(int argc, char *argv[])
     QQuickStyle::setStyle(QStringLiteral("Basic"));
 
     Backend backend;
+    // Live Omarchy palette: colors.toml + light/dark mode, re-read whenever
+    // Omarchy switches themes.
+    Theme theme;
 
     QQmlApplicationEngine engine;
-    engine.setInitialProperties({{QStringLiteral("backend"), QVariant::fromValue(&backend)}});
+    engine.setInitialProperties({{QStringLiteral("backend"), QVariant::fromValue(&backend)},
+                                 {QStringLiteral("appTheme"), QVariant::fromValue(&theme)}});
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] {
         qWarning("QML object creation failed");
     });

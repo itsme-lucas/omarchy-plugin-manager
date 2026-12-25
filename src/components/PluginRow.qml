@@ -47,7 +47,7 @@ Rectangle {
 
     width: ListView.view ? ListView.view.width : 0
     height: rowContent.implicitHeight + 24
-    color: isSelected ? theme.accent : (rowMouse.containsMouse ? theme.surfaceAlt : theme.surface)
+    color: isSelected ? theme.accentSoft : (rowMouse.containsMouse ? theme.surfaceAlt : theme.surface)
     radius: 0
 
     Rectangle {
@@ -55,7 +55,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         height: 1
-        color: row.theme.border
+        color: row.isSelected ? row.theme.accent : row.theme.border
         radius: 0
     }
 
