@@ -326,7 +326,8 @@ the logs captured up to that point. Dry-run plans have logs from read-only scans
 `OMARCHY_PM_CATALOG_URL` (default `https://plugins.omarchy.org/catalog.json`; `file://` and
 plain paths supported), `OMARCHY_PM_OMARCHY_BIN` (`omarchy`), `OMARCHY_PM_SHELL_BIN`
 (`omarchy-shell`), `OMARCHY_PM_LOCK_TIMEOUT_MS` (15000), plus extra tuning:
-`OMARCHY_PM_CATALOG_TTL_SEC` (600), `OMARCHY_PM_NETWORK_TIMEOUT_MS` (30000).
+`OMARCHY_PM_CATALOG_TTL_SEC` (600), `OMARCHY_PM_NETWORK_TIMEOUT_MS` (30000),
+`OMARCHY_PM_CATALOG_MAX_BYTES` (67108864, catalog response ceiling).
 Files: `<dataDir>/catalog-cache.json`, `origins.json`, `history.json`, `state.lock`.
 
 ## CLI command → Engine call mapping

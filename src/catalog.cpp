@@ -66,24 +66,61 @@ QByteArray fetchHttp(const Config &config, QString *error)
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     QNetworkReply *reply = manager.get(request);
 
+    const qint64 maxBytes = qMax(1, config.catalogMaxBytes);
+    QByteArray bytes;
+    bool exceeded = false;
+    bool timedOut = false;
+
     QEventLoop loop;
     QTimer timer;
     timer.setSingleShot(true);
-    bool timedOut = false;
     QObject::connect(&timer, &QTimer::timeout, &loop, [&] {
         timedOut = true;
         reply->abort();
         loop.quit();
     });
-    QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+
+    auto stopForSize = [&] {
+        if (exceeded)
+            return;
+        exceeded = true;
+        bytes.clear();
+        reply->abort();
+        loop.quit();
+    };
+    QObject::connect(reply, &QNetworkReply::metaDataChanged, &loop, [&] {
+        const QVariant length = reply->header(QNetworkRequest::ContentLengthHeader);
+        if (length.isValid() && length.toLongLong() > maxBytes)
+            stopForSize();
+    });
+    auto readBounded = [&] {
+        if (exceeded)
+            return;
+        const qint64 remaining = maxBytes - bytes.size() + 1;
+        const QByteArray chunk = reply->read(remaining);
+        if (chunk.isEmpty())
+            return;
+        if (bytes.size() + chunk.size() > maxBytes) {
+            stopForSize();
+            return;
+        }
+        bytes.append(chunk);
+    };
+    QObject::connect(reply, &QNetworkReply::readyRead, &loop, readBounded);
+    QObject::connect(reply, &QNetworkReply::finished, &loop, [&] {
+        readBounded();
+        loop.quit();
+    });
+
     timer.start(config.networkTimeoutMs);
     if (!reply->isFinished())
         loop.exec();
     timer.stop();
 
-    QByteArray bytes;
     QString err;
-    if (timedOut) {
+    if (exceeded) {
+        err = QStringLiteral("catalog response exceeds the %1 byte limit").arg(maxBytes);
+    } else if (timedOut) {
         err = QStringLiteral("timed out after %1 ms").arg(config.networkTimeoutMs);
     } else if (reply->error() != QNetworkReply::NoError) {
         err = reply->errorString();
@@ -91,10 +128,8 @@ QByteArray fetchHttp(const Config &config, QString *error)
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (status != 200) {
             err = QStringLiteral("HTTP status %1").arg(status);
-        } else {
-            bytes = reply->readAll();
-            if (bytes.isEmpty())
-                err = QStringLiteral("empty response body");
+        } else if (bytes.isEmpty()) {
+            err = QStringLiteral("empty response body");
         }
     }
     delete reply;

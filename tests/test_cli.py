@@ -270,13 +270,32 @@ fail("unsupported plugin command: " + cmd)
 
 class QuietHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path.split("?", 1)[0] == "/catalog.json":
+        path = self.path.split("?", 1)[0]
+        if path == "/catalog.json":
             body = json.dumps(CATALOG).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        elif path == "/oversized.json":
+            body = b'{"plugins":[]}' + b" " * 8192
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif path == "/oversized-stream.json":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            try:
+                for _ in range(16):
+                    self.wfile.write(b" " * 512)
+                    self.wfile.flush()
+                self.wfile.write(b'{"plugins":[]}')
+            except (BrokenPipeError, ConnectionResetError):
+                pass
         else:
             self.send_response(404)
             self.end_headers()
@@ -881,6 +900,19 @@ class CliTest(unittest.TestCase):
         self.assertIsInstance(self.history_events(), list)
         doc = self.run_json("history", "list", "--json")
         self.assertTrue(doc["ok"])
+
+    def test_catalog_response_size_limit(self):
+        for path in ("/oversized.json", "/oversized-stream.json"):
+            url = SERVER_URL.rsplit("/", 1)[0] + path
+            proc = self.run_cli("catalog", "list", "--refresh", "--json", extra_env={
+                "OMARCHY_PM_CATALOG_URL": url,
+                "OMARCHY_PM_CATALOG_MAX_BYTES": "1024",
+            })
+            self.assertEqual(proc.returncode, 4, path + "\n" + proc.stdout + proc.stderr)
+            doc = json.loads(proc.stdout)
+            self.assertFalse(doc["ok"])
+            self.assertEqual(doc["error"]["code"], "catalog_unavailable")
+            self.assertIn("exceeds the 1024 byte limit", doc["error"]["message"])
 
     def test_catalog_network_failure_exit4_without_cache(self):
         # Use an unreachable port and a fresh data dir; no cache exists.

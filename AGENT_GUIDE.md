@@ -776,6 +776,7 @@ Useful for testing, sandboxing, or non-default installs:
 | `OMARCHY_PM_LOCK_TIMEOUT_MS` | `15000` | Lock acquisition timeout (ms) |
 | `OMARCHY_PM_CATALOG_TTL_SEC` | `600` | Catalog cache freshness window (seconds) |
 | `OMARCHY_PM_NETWORK_TIMEOUT_MS` | `30000` | Catalog network timeout (ms) |
+| `OMARCHY_PM_CATALOG_MAX_BYTES` | `67108864` | Maximum catalog response size in bytes (64 MiB) |
 | `OMARCHY_PM_GUIDE` | auto-detected | Path to the guide printed by `omarchy-pm guide` |
 
 The desktop app and CLI read the same variables (set them in the environment that launches

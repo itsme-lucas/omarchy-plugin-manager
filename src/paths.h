@@ -18,6 +18,7 @@ struct Config {
     int lockTimeoutMs = 15000;
     int catalogTtlSeconds = 600;
     int networkTimeoutMs = 30000;
+    int catalogMaxBytes = 64 * 1024 * 1024;
 
     static Config fromEnvironment();
 

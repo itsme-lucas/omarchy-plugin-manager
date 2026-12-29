@@ -345,7 +345,7 @@ void CoreTests::configFromEnvironment()
     for (const char *key : {"OMARCHY_PM_DATA_DIR", "OMARCHY_PM_BACKUP_DIR", "OMARCHY_PM_PLUGINS_DIR",
                             "OMARCHY_PM_CATALOG_URL", "OMARCHY_PM_OMARCHY_BIN", "OMARCHY_PM_SHELL_BIN",
                             "OMARCHY_PM_LOCK_TIMEOUT_MS", "OMARCHY_PM_CATALOG_TTL_SEC",
-                            "OMARCHY_PM_NETWORK_TIMEOUT_MS"})
+                            "OMARCHY_PM_NETWORK_TIMEOUT_MS", "OMARCHY_PM_CATALOG_MAX_BYTES"})
         env.unset(key);
 
     const Config defaults = Config::fromEnvironment();
@@ -359,6 +359,7 @@ void CoreTests::configFromEnvironment()
     QCOMPARE(defaults.lockTimeoutMs, 15000);
     QCOMPARE(defaults.catalogTtlSeconds, 600);
     QCOMPARE(defaults.networkTimeoutMs, 30000);
+    QCOMPARE(defaults.catalogMaxBytes, 64 * 1024 * 1024);
     QCOMPARE(defaults.cachePath(), defaults.dataDir + "/catalog-cache.json");
     QCOMPARE(defaults.originsPath(), defaults.dataDir + "/origins.json");
     QCOMPARE(defaults.historyPath(), defaults.dataDir + "/history.json");
@@ -372,6 +373,7 @@ void CoreTests::configFromEnvironment()
     env.set("OMARCHY_PM_LOCK_TIMEOUT_MS", "1234");
     env.set("OMARCHY_PM_CATALOG_TTL_SEC", "42");
     env.set("OMARCHY_PM_NETWORK_TIMEOUT_MS", "9000");
+    env.set("OMARCHY_PM_CATALOG_MAX_BYTES", "123456");
     const Config custom = Config::fromEnvironment();
     QCOMPARE(custom.dataDir, home + "/custom-data");
     QCOMPARE(custom.backupDir, home + "/custom-data/backups");
@@ -382,6 +384,7 @@ void CoreTests::configFromEnvironment()
     QCOMPARE(custom.lockTimeoutMs, 1234);
     QCOMPARE(custom.catalogTtlSeconds, 42);
     QCOMPARE(custom.networkTimeoutMs, 9000);
+    QCOMPARE(custom.catalogMaxBytes, 123456);
 
     env.set("OMARCHY_PM_BACKUP_DIR", "/tmp/explicit-backups");
     QCOMPARE(Config::fromEnvironment().backupDir, QStringLiteral("/tmp/explicit-backups"));
@@ -389,8 +392,10 @@ void CoreTests::configFromEnvironment()
     // Invalid numbers fall back instead of producing a zero/negative timeout.
     env.set("OMARCHY_PM_LOCK_TIMEOUT_MS", "not-a-number");
     env.set("OMARCHY_PM_NETWORK_TIMEOUT_MS", "5");
+    env.set("OMARCHY_PM_CATALOG_MAX_BYTES", "5");
     QCOMPARE(Config::fromEnvironment().lockTimeoutMs, 15000);
     QCOMPARE(Config::fromEnvironment().networkTimeoutMs, 30000);
+    QCOMPARE(Config::fromEnvironment().catalogMaxBytes, 64 * 1024 * 1024);
 }
 
 void CoreTests::originRulesDirect()

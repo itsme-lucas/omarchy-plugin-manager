@@ -61,6 +61,7 @@ Config Config::fromEnvironment()
     c.lockTimeoutMs = envInt("OMARCHY_PM_LOCK_TIMEOUT_MS", 15000, 0);
     c.catalogTtlSeconds = envInt("OMARCHY_PM_CATALOG_TTL_SEC", 600, 0);
     c.networkTimeoutMs = envInt("OMARCHY_PM_NETWORK_TIMEOUT_MS", 30000, 100);
+    c.catalogMaxBytes = envInt("OMARCHY_PM_CATALOG_MAX_BYTES", 64 * 1024 * 1024, 1024);
     // Normalize directories so direct-child checks compare clean absolute paths.
     c.dataDir = QDir::cleanPath(c.dataDir);
     c.backupDir = QDir::cleanPath(c.backupDir);

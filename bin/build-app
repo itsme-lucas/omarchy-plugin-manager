@@ -27,34 +27,45 @@ install_release() {
   done
 
   mkdir -p "$cache_root"
-  local archive="$cache_root/$asset"
-  local partial="$archive.part"
+  local work
+  work="$(mktemp -d "$cache_root/setup.XXXXXX")"
+  local archive="$work/$asset"
+  local staging="$work/extract"
+  local max_bytes=$((64 * 1024 * 1024))
 
   say "Downloading Omarchy Plugin Manager ${version} (x86_64)"
-  if ! curl -fsSL --proto '=https' --tlsv1.2 -o "$partial" "$release_url"; then
-    rm -f "$partial"
+  if ! curl -fsSL --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 300 \
+      --max-filesize "$max_bytes" -o "$archive" "$release_url"; then
+    rm -rf "$work"
+    return 1
+  fi
+
+  local size
+  size="$(wc -c < "$archive" | tr -d '[:space:]')"
+  if [ "$size" -le 0 ] || [ "$size" -gt "$max_bytes" ]; then
+    rm -rf "$work"
+    printf 'build-app: release archive size %s is outside the allowed 1..%s byte range\n' \
+      "$size" "$max_bytes" >&2
     return 1
   fi
 
   local actual
-  actual="$(sha256sum "$partial" | awk '{print $1}')"
+  actual="$(sha256sum "$archive" | awk '{print $1}')"
   if [ "$actual" != "$release_sha256" ]; then
-    rm -f "$partial"
+    rm -rf "$work"
     printf 'build-app: release checksum mismatch (got %s); refusing the download\n' "$actual" >&2
     return 1
   fi
-  mv -f "$partial" "$archive"
 
-  local staging
-  staging="$(mktemp -d "$cache_root/extract.XXXXXX")"
+  mkdir -p "$staging"
   if ! tar -xzf "$archive" -C "$staging"; then
-    rm -rf "$staging"
+    rm -rf "$work"
     return 1
   fi
 
   local root="$staging/omarchy-plugin-manager-${version}-x86_64"
   if [ ! -x "$root/bin/omarchy-plugin-manager" ] || [ ! -x "$root/bin/omarchy-pm" ]; then
-    rm -rf "$staging"
+    rm -rf "$work"
     die "release archive is missing the app or CLI binary"
   fi
 
@@ -63,7 +74,7 @@ install_release() {
   install -m 755 "$root/bin/omarchy-plugin-manager" "$prefix/bin/omarchy-plugin-manager"
   install -m 755 "$root/bin/omarchy-pm" "$prefix/bin/omarchy-pm"
   cp -R "$root/share/." "$prefix/share/"
-  rm -rf "$staging"
+  rm -rf "$work"
 
   say "Installed $prefix/bin/omarchy-plugin-manager and $prefix/bin/omarchy-pm"
   say "Reopen the bar panel and choose Open Plugin Manager."
