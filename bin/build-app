@@ -15,7 +15,7 @@ cache_root="${XDG_CACHE_HOME:-$HOME/.cache}/omarchy-plugin-manager"
 version="1.0.0"
 asset="omarchy-plugin-manager-${version}-x86_64.tar.gz"
 release_url="https://github.com/itsme-lucas/omarchy-plugin-manager/releases/download/v${version}/${asset}"
-release_sha256="1818fada8557a87cf275fc9317f78c04c93737fb79225751a776f67b8fac696a"
+release_sha256="df1c6b0ec3e32ac133b4da68fe4f6cb5a2df8dde218c55cbb12a9fbb5e98169b"
 
 say() { printf '\n==> %s\n' "$*"; }
 die() { printf 'build-app: %s\n' "$*" >&2; exit 1; }

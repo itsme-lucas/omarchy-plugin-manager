@@ -37,10 +37,10 @@ GitHub release archive, verifies its SHA-256, and installs the desktop app and C
 `7z`), which Omarchy already includes.
 
 The pinned release is [v1.0.0](https://github.com/itsme-lucas/omarchy-plugin-manager/releases/tag/v1.0.0):
-asset `omarchy-plugin-manager-1.0.0-x86_64.tar.gz`, SHA-256
-`1818fada8557a87cf275fc9317f78c04c93737fb79225751a776f67b8fac696a`. The archive contains the
-app and CLI binaries built from this repository's source at the release commit, plus the
-`.desktop` entry, icon, guide, README, LICENSE, and skill payload.
+asset `omarchy-plugin-manager-1.0.0-x86_64.tar.gz`. Its SHA-256 is shown on the release
+page and pinned in `bin/build-app`. The archive contains the app and CLI binaries built
+from this repository's source at the release commit, plus the `.desktop` entry, icon,
+guide, README, LICENSE, and skill payload.
 
 ```bash
 omarchy plugin add https://github.com/itsme-lucas/omarchy-plugin-manager.git --enable
